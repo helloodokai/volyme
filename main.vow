@@ -5,9 +5,9 @@
 // A native window on macOS; on Windows and Linux the same program opens its page in a browser app window.
 // The page in ui/ can call these pub functions and nothing else. Every speaker call is checked to stay on
 // a private address, so the page can never point the app at the internet. From outside come album art,
-// pictures of the artist (Wikipedia), and notes on what is playing from the model chosen in Settings: OpenAI
-// or Anthropic, with a key typed in once and kept in the system's keychain, or Ollama (its web search needs an
-// ollama.com key). Everything else stays on this computer, and Settings can clear any of it.
+// pictures of the artist (Wikipedia), and notes on what is playing from the model chosen in Settings: the
+// one up runs on this Mac, OpenAI or Anthropic, with a key typed in once and kept in the system's keychain, or
+// Ollama (its web search needs an ollama.com key). Everything else stays on this computer, and Settings can clear any of it.
 // No accounts or keys for the speakers: they answer anyone on the local network. Set SONOS_HOST to skip the search.
 
 import "upnp";
@@ -32,6 +32,7 @@ import "update";
 import "house";
 import "mac";
 import "lookup";
+import "local";
 
 pub struct FavoriteCard { index: i64, title: str, art: str, }
 // A room's queue, and which of its tracks is playing (-1 when the room is playing something else, like the radio).
@@ -290,7 +291,7 @@ pub fn seek(host: str, seconds: i64) -> bool
   uses Env, Fs, Proc, Net timeout 5
 {
     if is_mac(host) { return tell_mac("seek", f"{seconds}"); }
-    return send(host, Service.Transport, "Seek", f"{zero()}<Unit>REL_TIME</Unit>{arg("Target", seconds_hms(seconds))}");
+    return send(host, Service.Transport, "Seek", f"{zero()}<Unit>REL_TIME</Unit>{soap_arg("Target", seconds_hms(seconds))}");
 }
 
 pub fn set_play_mode(host: str, shuffle: bool, repeat: str) -> bool
@@ -298,7 +299,7 @@ pub fn set_play_mode(host: str, shuffle: bool, repeat: str) -> bool
   uses Env, Fs, Proc, Net timeout 5
 {
     if is_mac(host) { return tell_mac("shuffle", one_or_zero(shuffle)) and tell_mac("repeat", repeat); }
-    return send(host, Service.Transport, "SetPlayMode", f"{zero()}{arg("NewPlayMode", play_mode(shuffle, repeat))}");
+    return send(host, Service.Transport, "SetPlayMode", f"{zero()}{soap_arg("NewPlayMode", play_mode(shuffle, repeat))}");
 }
 
 // --- volume ---
@@ -407,7 +408,7 @@ pub fn join(host: str, coordinator: str) -> bool
   requires private_ip(host) and starts_with(coordinator, "RINCON_")
   uses Net timeout 5
 {
-    return send(host, Service.Transport, "SetAVTransportURI", f"{zero()}{arg("CurrentURI", f"x-rincon:{coordinator}")}<CurrentURIMetaData></CurrentURIMetaData>");
+    return send(host, Service.Transport, "SetAVTransportURI", f"{zero()}{soap_arg("CurrentURI", f"x-rincon:{coordinator}")}<CurrentURIMetaData></CurrentURIMetaData>");
 }
 
 // The room leaves its group and stands alone.
@@ -421,7 +422,7 @@ pub fn hand_over(host: str, room: str) -> bool
   requires private_ip(host) and starts_with(room, "RINCON_")
   uses Net timeout 5
 {
-    return send(host, Service.Transport, "DelegateGroupCoordinationTo", f"{zero()}{arg("NewCoordinator", room)}{arg("RejoinGroup", "0")}");
+    return send(host, Service.Transport, "DelegateGroupCoordinationTo", f"{zero()}{soap_arg("NewCoordinator", room)}{soap_arg("RejoinGroup", "0")}");
 }
 
 // --- playing songs on a speaker, through Spotify ---
@@ -766,15 +767,15 @@ fn fill_queue(host: str, coordinator: str, picks: List[Pick], start: bool, posit
     for p in picks {
         var added = false;
         if p.id.len > 0 {
-            let add = f"{zero()}{arg("EnqueuedURI", spotify_uri(p.id, sn))}{arg("EnqueuedURIMetaData", spotify_meta(p.id, p.title, p.artist))}<DesiredFirstTrackNumberEnqueued>0</DesiredFirstTrackNumberEnqueued><EnqueueAsNext>0</EnqueueAsNext>";
+            let add = f"{zero()}{soap_arg("EnqueuedURI", spotify_uri(p.id, sn))}{soap_arg("EnqueuedURIMetaData", spotify_meta(p.id, p.title, p.artist))}<DesiredFirstTrackNumberEnqueued>0</DesiredFirstTrackNumberEnqueued><EnqueueAsNext>0</EnqueueAsNext>";
             added = send(host, Service.Transport, "AddURIToQueue", add);
         }
         if added { queued += 1; } else { missing += 1; }
         if added and start and queued == 1 {
-            send(host, Service.Transport, "SetAVTransportURI", f"{zero()}{arg("CurrentURI", f"x-rincon-queue:{coordinator}#0")}<CurrentURIMetaData></CurrentURIMetaData>");
+            send(host, Service.Transport, "SetAVTransportURI", f"{zero()}{soap_arg("CurrentURI", f"x-rincon-queue:{coordinator}#0")}<CurrentURIMetaData></CurrentURIMetaData>");
             send(host, Service.Transport, "Seek", f"{zero()}<Unit>TRACK_NR</Unit><Target>1</Target>");
             send(host, Service.Transport, "Play", f"{zero()}<Speed>1</Speed>");
-            if position > 0 { send(host, Service.Transport, "Seek", f"{zero()}<Unit>REL_TIME</Unit>{arg("Target", seconds_hms(position))}"); }
+            if position > 0 { send(host, Service.Transport, "Seek", f"{zero()}<Unit>REL_TIME</Unit>{soap_arg("Target", seconds_hms(position))}"); }
         }
     }
     if queued == 0 { return Played { queued: 0, missing: missing, error: "None of these are on Spotify, or Sonos has no Spotify account", }; }
@@ -978,11 +979,11 @@ pub fn play_favorite(host: str, coordinator: str, index: i64) -> bool
 fn play_uri(host: str, coordinator: str, uri: str, meta: str) -> bool uses Net {
     if needs_queue(uri) {
         send(host, Service.Transport, "RemoveAllTracksFromQueue", zero());
-        let add = f"{zero()}{arg("EnqueuedURI", uri)}{arg("EnqueuedURIMetaData", meta)}<DesiredFirstTrackNumberEnqueued>0</DesiredFirstTrackNumberEnqueued><EnqueueAsNext>0</EnqueueAsNext>";
+        let add = f"{zero()}{soap_arg("EnqueuedURI", uri)}{soap_arg("EnqueuedURIMetaData", meta)}<DesiredFirstTrackNumberEnqueued>0</DesiredFirstTrackNumberEnqueued><EnqueueAsNext>0</EnqueueAsNext>";
         if not send(host, Service.Transport, "AddURIToQueue", add) { return false; }
-        send(host, Service.Transport, "SetAVTransportURI", f"{zero()}{arg("CurrentURI", f"x-rincon-queue:{coordinator}#0")}<CurrentURIMetaData></CurrentURIMetaData>");
+        send(host, Service.Transport, "SetAVTransportURI", f"{zero()}{soap_arg("CurrentURI", f"x-rincon-queue:{coordinator}#0")}<CurrentURIMetaData></CurrentURIMetaData>");
     } else {
-        if not send(host, Service.Transport, "SetAVTransportURI", f"{zero()}{arg("CurrentURI", uri)}{arg("CurrentURIMetaData", meta)}") { return false; }
+        if not send(host, Service.Transport, "SetAVTransportURI", f"{zero()}{soap_arg("CurrentURI", uri)}{soap_arg("CurrentURIMetaData", meta)}") { return false; }
     }
     return send(host, Service.Transport, "Play", f"{zero()}<Speed>1</Speed>");
 }
@@ -1034,7 +1035,7 @@ pub fn play_from_queue(host: str, coordinator: str, index: i64) -> bool
   uses Net timeout 5
 {
     if not starts_with(xml_unescape(tag_text(soap_answer(host, Service.Transport, "GetMediaInfo", zero()), "CurrentURI")), "x-rincon-queue:") {
-        if not send(host, Service.Transport, "SetAVTransportURI", f"{zero()}{arg("CurrentURI", f"x-rincon-queue:{coordinator}#0")}<CurrentURIMetaData></CurrentURIMetaData>") { return false; }
+        if not send(host, Service.Transport, "SetAVTransportURI", f"{zero()}{soap_arg("CurrentURI", f"x-rincon-queue:{coordinator}#0")}<CurrentURIMetaData></CurrentURIMetaData>") { return false; }
     }
     if not send(host, Service.Transport, "Seek", f"{zero()}<Unit>TRACK_NR</Unit><Target>{index + 1}</Target>") { return false; }
     return send(host, Service.Transport, "Play", f"{zero()}<Speed>1</Speed>");
@@ -1357,14 +1358,14 @@ fn week_note_file() -> str uses Env, Alloc, Clock { return f"{cache_dir()}/week-
 
 // The model's note on the last seven days: today's kept note in cached, else a stream to read (keep it with
 // keep_week_note). "few" in error with too little listening to say anything; "connect" or "model" without a model.
-pub fn week_note_start(again: bool) -> NotesStart uses Env, Fs, Secret, Model, Clock {
+pub fn week_note_start(again: bool) -> NotesStart uses Proc, Env, Fs, Secret, Model, Clock {
     let kept = try_read_file(week_note_file(), "");
     if kept.len > 0 and not again { return NotesStart { stream: 0, cached: kept, error: "", by: "", }; }
     let w = listening_week();
     if w.plays < 5 { return NotesStart { stream: 0, cached: "", error: "few", by: "", }; }
     let s = ai_settings();
-    if not s.connected { return NotesStart { stream: 0, cached: "", error: "connect", by: "", }; }
-    if s.model.len == 0 { return NotesStart { stream: 0, cached: "", error: "model", by: "", }; }
+    let why = no_model(s);
+    if why.len > 0 { return no_notes(why); }
     let chat = chat_think(chat_model(chat_new(week_system()), model_spec(s)), false);
     return NotesStart { stream: chat_stream(chat_add(chat, "user", week_prompt(w))), cached: "", error: "", by: written_by(s, false), };
 }
@@ -1407,12 +1408,12 @@ fn listened_lately(at: str) -> str uses Env, Fs(read) {
 // Starts the model on a plan for the request (read it with stream_poll, then read_plan). house is the rooms as the
 // page sees them, one line each; favourites their names, one a line; rooms every room's name joined by " + ";
 // at the page's local time.
-pub fn ask_start(request: str, house: str, favourites: str, rooms: str, at: str) -> NotesStart uses Env, Fs(read), Secret, Model
+pub fn ask_start(request: str, house: str, favourites: str, rooms: str, at: str) -> NotesStart uses Proc, Env, Fs(read), Secret, Model
   requires request.trim().len > 0 and at.len >= 16
 {
     let s = ai_settings();
-    if not s.connected { return NotesStart { stream: 0, cached: "", error: "connect", by: "", }; }
-    if s.model.len == 0 { return NotesStart { stream: 0, cached: "", error: "model", by: "", }; }
+    let why = no_model(s);
+    if why.len > 0 { return no_notes(why); }
     var habits = "";
     for h in room_habits(rooms, at) {
         if h.plays >= 3 { habits = f"{habits}{habit_text(h)}\n"; }
@@ -1439,14 +1440,14 @@ pub fn set_dj(on: bool) -> bool uses Env, Fs { return set_switch(dj_file(), on);
 
 // Starts the model on the line for this pair (read it with stream_poll, keep it with keep_dj); a line said before
 // for the same pair comes back in cached.
-pub fn dj_start(before_title: str, before_artist: str, title: str, artist: str) -> NotesStart uses Env, Fs(read), Secret, Model
+pub fn dj_start(before_title: str, before_artist: str, title: str, artist: str) -> NotesStart uses Proc, Env, Fs(read), Secret, Model
   requires before_title.len > 0 and title.len > 0
 {
     let kept = try_read_file(dj_said_file(before_title, before_artist, title, artist), "");
     if kept.len > 0 { return NotesStart { stream: 0, cached: kept, error: "", by: "", }; }
     let s = ai_settings();
-    if not s.connected { return NotesStart { stream: 0, cached: "", error: "connect", by: "", }; }
-    if s.model.len == 0 { return NotesStart { stream: 0, cached: "", error: "model", by: "", }; }
+    let why = no_model(s);
+    if why.len > 0 { return no_notes(why); }
     let prompt = dj_prompt(before_title, before_artist, kept_card(before_title, before_artist), try_read_file(facts_file(track_key(before_title, before_artist)), ""),
                            title, artist, kept_card(title, artist), try_read_file(facts_file(track_key(title, artist)), ""), taste());
     let chat = chat_think(chat_model(chat_new(dj_system()), model_spec(s)), false);
@@ -1535,15 +1536,15 @@ fn cards_of(saved: List[Song], bad: List[Song], all: List[Play]) -> Map[str, str
 
 // Starts the model on a fresh profile from your listening (read it with stream_poll, keep it with set_taste);
 // "few" in error with too little to go on.
-pub fn taste_start() -> NotesStart uses Env, Fs(read), Secret, Model {
+pub fn taste_start() -> NotesStart uses Proc, Env, Fs(read), Secret, Model {
     let saved = songs();
     let bad = disliked();
     let all = plays();
     let facts = taste_facts(saved, bad, all, cards_of(saved, bad, all));
     if facts.len == 0 or saved.len + all.len < 10 { return NotesStart { stream: 0, cached: "", error: "few", by: "", }; }
     let s = ai_settings();
-    if not s.connected { return NotesStart { stream: 0, cached: "", error: "connect", by: "", }; }
-    if s.model.len == 0 { return NotesStart { stream: 0, cached: "", error: "model", by: "", }; }
+    let why = no_model(s);
+    if why.len > 0 { return no_notes(why); }
     let chat = chat_think(chat_model(chat_new(taste_system()), model_spec(s)), false);
     return NotesStart { stream: chat_stream(chat_add(chat, "user", taste_prompt(facts))), cached: "", error: "", by: written_by(s, false), };
 }
@@ -1569,10 +1570,33 @@ fn has_key(provider: str) -> bool uses Secret {
     return has_secret(key_name(provider));
 }
 
+// --- the model on this Mac (local.vow). `up` answers with one line; the page's button (ui/up.js) reads it ---
+
+fn up_program() -> str uses Alloc { return up_beside(arg(0)); }
+
+// Whether this Volyme has up inside: only the one for Macs with Apple silicon.
+pub fn up_here() -> bool uses Fs(read), Alloc { return file_exists(up_program()); }
+
+fn ask_up(words: str) -> str uses Proc, Alloc { return run(f"{shell_quote(up_program())} {words} 2>/dev/null"); }
+
+// Runs on by itself, so closing Volyme does not stop a download.
+fn send_up(words: str) uses Proc, Alloc { run(f"nohup {shell_quote(up_program())} {words} </dev/null >/dev/null 2>&1 &"); }
+
+pub fn up_plan() -> str uses Proc, Alloc { return ask_up("plan"); }
+pub fn up_status() -> str uses Proc, Alloc { return ask_up("status"); }
+pub fn up_stop() -> str uses Proc, Alloc { return ask_up("stop"); }
+pub fn up_install() uses Proc, Alloc { send_up("install --yes"); }
+pub fn up_start() uses Proc, Alloc { send_up("start"); }
+pub fn up_check() -> str uses Proc, Alloc { return ask_up("check"); }
+pub fn up_replace(model: str) uses Proc, Alloc { send_up(f"replace {shell_quote(model)}"); }
+pub fn up_later(model: str) -> str uses Proc, Alloc { return ask_up(f"later {shell_quote(model)}"); }
+pub fn up_skip(model: str) -> str uses Proc, Alloc { return ask_up(f"skip {shell_quote(model)}"); }
+
 // The provider, model and search chosen, and whether the provider can be used (its key is set, here or in the
-// environment; Ollama needs only its address).
-pub fn ai_settings() -> AiSettings uses Env, Fs(read), Secret {
+// environment; Ollama needs only its address, and the model on this Mac only to be on).
+pub fn ai_settings() -> AiSettings uses Proc, Env, Fs(read), Secret {
     var s = settings_from(try_read_file(settings_file(), ""));
+    if s.provider == "up" { return with_local(s, up_status()); }
     s.connected = has_key(s.provider) and (s.provider != "ollama" or s.address.len > 0);
     return s;
 }
@@ -1593,7 +1617,7 @@ pub fn disconnect(provider: str) -> bool uses Secret
 }
 
 // Chooses who writes the notes. The address is Ollama's.
-pub fn choose(provider: str, address: str, model: str, search: bool, think: bool) -> AiSettings uses Env, Fs, Secret
+pub fn choose(provider: str, address: str, model: str, search: bool, think: bool) -> AiSettings uses Proc, Env, Fs, Secret
   requires is_provider(provider)
   requires provider != "ollama" or address_ok(address)
 {
@@ -1661,6 +1685,8 @@ fn web_sources(title: str, artist: str, album: str) -> str uses Secret, Net("oll
 // stream_poll), or why there are none.
 pub struct NotesStart { stream: i64, cached: str, error: str, by: str, }
 
+fn no_notes(why: str) -> NotesStart { return NotesStart { stream: 0, cached: "", error: why, by: "", }; }
+
 // A conversation about the track with its first ask, and who is writing (shown with the notes).
 struct NotesChat { chat: str, by: str, }
 
@@ -1681,7 +1707,7 @@ fn notes_chat(s: AiSettings, title: str, artist: str, album: str, source: str) -
 }
 
 pub fn notes_start(title: str, artist: str, album: str, source: str) -> NotesStart
-  uses Env, Fs(read), Secret, Model, Net("ollama.com")
+  uses Proc, Env, Fs(read), Secret, Model, Net("ollama.com")
   requires title.len > 0
 {
     var cached = try_read_file(saved_notes_file(title, artist), "");
@@ -1691,19 +1717,20 @@ pub fn notes_start(title: str, artist: str, album: str, source: str) -> NotesSta
         return NotesStart { stream: 0, cached: k.text, error: "", by: k.by, };
     }
     let s = ai_settings();
-    if not s.connected { return NotesStart { stream: 0, cached: "", error: "connect", by: "", }; }
-    if s.model.len == 0 { return NotesStart { stream: 0, cached: "", error: "model", by: "", }; }
+    let why = no_model(s);
+    if why.len > 0 { return no_notes(why); }
     let c = notes_chat(s, title, artist, album, source);
     return NotesStart { stream: chat_stream(c.chat), cached: "", error: "", by: c.by, };
 }
 
 // More on the same track, after what has been written so far (by the model chosen now).
 pub fn notes_more(title: str, artist: str, album: str, source: str, so_far: str) -> NotesStart
-  uses Env, Fs(read), Secret, Model, Net("ollama.com")
+  uses Proc, Env, Fs(read), Secret, Model, Net("ollama.com")
   requires title.len > 0
 {
     let s = ai_settings();
-    if not s.connected or s.model.len == 0 { return NotesStart { stream: 0, cached: "", error: "connect", by: "", }; }
+    let why = no_model(s);
+    if why.len > 0 { return no_notes(why); }
     let c = notes_chat(s, title, artist, album, source);
     let chat = chat_add(chat_add(c.chat, "assistant", so_far), "user", more_prompt());
     return NotesStart { stream: chat_stream(chat), cached: "", error: "", by: c.by, };
@@ -1733,12 +1760,12 @@ pub fn stream_stop(stream: i64) uses Model {
 
 // Starts the model on the playlist (read it with stream_poll, then playlist_songs); "connect" or "model" in error
 // if Settings has no model yet. No web search: the model's own knowledge of music is enough, and quicker.
-pub fn playlist_start(title: str, artist: str, album: str) -> NotesStart uses Env, Fs(read), Secret, Model
+pub fn playlist_start(title: str, artist: str, album: str) -> NotesStart uses Proc, Env, Fs(read), Secret, Model
   requires title.len > 0
 {
     let s = ai_settings();
-    if not s.connected { return NotesStart { stream: 0, cached: "", error: "connect", by: "", }; }
-    if s.model.len == 0 { return NotesStart { stream: 0, cached: "", error: "model", by: "", }; }
+    let why = no_model(s);
+    if why.len > 0 { return no_notes(why); }
     let chat = chat_think(chat_model(chat_new(playlist_system()), model_spec(s)), s.think);
     return NotesStart { stream: chat_stream(chat_add(chat, "user", with_taste(playlist_prompt(title, artist, album), taste()))), cached: "",
                         error: "", by: written_by(s, false), };
@@ -1762,10 +1789,10 @@ pub fn playlist_songs(title: str, artist: str, answer: str) -> List[PlaylistSong
 
 // Starts the model on the station's next songs (read it with stream_poll, then radio_songs). station is the JSON
 // radio.vow describes; error is "connect" or "model" if Settings has no model yet.
-pub fn radio_start(station: str) -> NotesStart uses Env, Fs(read), Secret, Model {
+pub fn radio_start(station: str) -> NotesStart uses Proc, Env, Fs(read), Secret, Model {
     let s = ai_settings();
-    if not s.connected { return NotesStart { stream: 0, cached: "", error: "connect", by: "", }; }
-    if s.model.len == 0 { return NotesStart { stream: 0, cached: "", error: "model", by: "", }; }
+    let why = no_model(s);
+    if why.len > 0 { return no_notes(why); }
     let chat = chat_think(chat_model(chat_new(radio_system()), model_spec(s)), s.think);
     return NotesStart { stream: chat_stream(chat_add(chat, "user", with_taste(radio_prompt(station, RADIO_BATCH), taste()))), cached: "",
                         error: "", by: written_by(s, false), };
@@ -1819,12 +1846,12 @@ pub fn kept_card(title: str, artist: str) -> str uses Env, Fs(read)
 // Starts the model on the track's sound card, as a stream so nothing else waits on it (read it with
 // stream_poll, then keep_card); "connect" or "model" in error if Settings has no model yet. No web search or thinking: a quick judgement is the point.
 pub fn card_start(title: str, artist: str, album: str, source: str) -> NotesStart
-  uses Env, Fs, Secret, Model, Net("api.deezer.com") timeout 12
+  uses Proc, Env, Fs, Secret, Model, Net("api.deezer.com") timeout 12
   requires title.len > 0
 {
     let s = ai_settings();
-    if not s.connected { return NotesStart { stream: 0, cached: "", error: "connect", by: "", }; }
-    if s.model.len == 0 { return NotesStart { stream: 0, cached: "", error: "model", by: "", }; }
+    let why = no_model(s);
+    if why.len > 0 { return no_notes(why); }
     let chat = chat_think(chat_model(chat_new(card_system()), model_spec(s)), false);
     let prompt = card_prompt(title, artist, album, source, song_facts(title, artist));
     return NotesStart { stream: chat_stream(chat_add(chat, "user", prompt)), cached: "",
@@ -1901,12 +1928,12 @@ pub fn mood_songs() -> List[MapSong] uses Env, Fs(read) {
 
 // Starts the model on songs with this feel (read them with stream_poll, then mood_songs_from); near is the
 // listener's own songs close to that spot, as "Title | Artist" lines.
-pub fn mood_start(energy: i64, brightness: i64, near: str) -> NotesStart uses Env, Fs(read), Secret, Model
+pub fn mood_start(energy: i64, brightness: i64, near: str) -> NotesStart uses Proc, Env, Fs(read), Secret, Model
   requires energy >= 0 and energy <= 10 and brightness >= 0 and brightness <= 10
 {
     let s = ai_settings();
-    if not s.connected { return NotesStart { stream: 0, cached: "", error: "connect", by: "", }; }
-    if s.model.len == 0 { return NotesStart { stream: 0, cached: "", error: "model", by: "", }; }
+    let why = no_model(s);
+    if why.len > 0 { return no_notes(why); }
     let chat = chat_think(chat_model(chat_new(mood_system()), model_spec(s)), false);
     return NotesStart { stream: chat_stream(chat_add(chat, "user", with_taste(mood_prompt(energy, brightness, near), taste()))), cached: "",
                         error: "", by: written_by(s, false), };

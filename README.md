@@ -38,7 +38,8 @@ from a window or from the menu bar. No account, no sign-in, no cloud: it talks t
 - **Not for me**: the minus beside Save marks a song you dislike: it is dimmed in Heard and left out of playlist and mood map suggestions. Turn on "Play them quietly" in Settings and, when one comes on (on the radio, say), the rooms playing it drop to 5 until the next song.
 - **Notes**: the pencil (or J) keeps a note on the moment: the song, the time and how far in you were. A small mark on the song's line shows where it is, and the note comes back on the cover when the song reaches that spot again (on the radio, when the song comes round). All notes, newest first, are a click away.
 - **Heard**: a log of everything that played, to go back to.
-- **The story** (optional): a model you choose (OpenAI, Anthropic, or Ollama on your own machine) writes
+- **A model of its own** (optional, Macs with Apple silicon): Settings, On this Mac gets the best model for your Mac with one press and runs it there, free and private. It comes from [up](https://github.com/helloodokai/up), so other apps share the same one, and it steps aside when they need the memory. Nothing is downloaded until you say yes.
+- **The story** (optional): a model you choose (the one on this Mac, OpenAI, Anthropic, or Ollama) writes
   about the track as it plays, with sources and pictures of the artist. You can pause it at any time.
 - **Sound card** (optional): beside the notes, the same model sizes the track up: genre and style, era,
   three moods, and a radar of energy, brightness, danceability, acoustic, vocals and tempo. It's the model's
@@ -84,6 +85,7 @@ Volyme is a [Vow](https://github.com/helloodokai/vow) program: `main.vow` and it
 vowc test main.vow                 # every example in the code
 vowc run main.vow --app            # run it
 vowc build main.vow --app --release -o Volyme.app
+./build-mac.sh                     # the Mac release, with up inside
 vowc run main.vow --app --target ios       # the same app on an iPhone, in the iOS Simulator (a Mac with Xcode)
 vowc build main.vow --app --target ios     # for your own iPhone, signed with your Xcode profile
 ```

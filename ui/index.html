@@ -327,12 +327,14 @@
   <div class="set-cols">
   <section class="group-set">
     <h3>Notes on what is playing</h3>
-    <p class="say">A model writes about each track as it plays. Use OpenAI or Anthropic with your own API key, or Ollama on this computer or another. Keys stay in this computer's keychain.</p>
+    <p class="say">A model writes about each track as it plays. <span id="ai-local-words" hidden>Get one that runs on this Mac: free, private, and shared with your other apps. Or use</span><span id="ai-other-words">Use</span> OpenAI or Anthropic with your own API key, or Ollama on this computer or another. Keys stay in this computer's keychain.</p>
     <div class="seg" id="ai-provider" role="radiogroup" data-vow-nodrag>
+      <button data-provider="up" role="radio" hidden>On this Mac</button>
       <button data-provider="openai" role="radio">OpenAI</button>
       <button data-provider="anthropic" role="radio">Anthropic</button>
       <button data-provider="ollama" role="radio">Ollama</button>
     </div>
+    <div id="ai-local-row" class="row" data-vow-nodrag hidden><up-button id="up"></up-button></div>
     <div id="ai-key-row" class="row" data-vow-nodrag>
       <input type="password" id="ai-key" autocomplete="off" spellcheck="false">
       <button class="pill" id="ai-connect">Connect</button>
@@ -343,7 +345,7 @@
       <button class="pill" id="ai-look">Connect</button>
     </div>
     <div id="ai-models" data-vow-nodrag hidden>
-      <label class="row"><span>Model</span><select id="ai-model"></select></label>
+      <label class="row" id="ai-model-row"><span>Model</span><select id="ai-model"></select></label>
       <label class="row" id="ai-search-row"><span>Search the web while writing</span><input type="checkbox" id="ai-search"></label>
       <label class="row" id="ai-think-row"><span>Think before writing <span class="hint">(slower to start)</span></span><input type="checkbox" id="ai-think"></label>
       <div id="ai-search-key" class="row" hidden>
@@ -475,8 +477,10 @@
 
 <script src="icons.js"></script>
 <script src="streams.js"></script>
+<script src="up.js"></script>
 <script src="app.js"></script>
 <script src="listen.js"></script>
+<script src="local.js"></script>
 <script src="art.js"></script>
 <script src="known.js"></script>
 <script src="playlist.js"></script>

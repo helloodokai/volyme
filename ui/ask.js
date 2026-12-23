@@ -105,7 +105,7 @@ async function ask(request) {
   const s = await vow.ask_start(request, houseText(), favs, rooms, stamp()).catch(e => ({ stream: 0, error: String(e.message || e) }));
   if (!s.stream) {
     $("ask").classList.remove("busy");
-    askSay(s.error === "connect" || s.error === "model" ? "Choose a model in Settings first." : "Could not ask just now.");
+    askSay(noModel(s.error) || "Could not ask just now.");
     return;
   }
   const id = askStream = s.stream;

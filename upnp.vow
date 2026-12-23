@@ -155,8 +155,8 @@ pub fn service_urn(s: Service) -> str
 }
 
 // One argument of a SOAP action, its value escaped.
-pub fn arg(name: str, value: str) -> str
-  example arg("Uri", "a&b") == "<Uri>a&amp;b</Uri>"
+pub fn soap_arg(name: str, value: str) -> str
+  example soap_arg("Uri", "a&b") == "<Uri>a&amp;b</Uri>"
 {
     return f"<{name}>{xml_escape(value)}</{name}>";
 }

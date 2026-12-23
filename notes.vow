@@ -3,7 +3,7 @@
 
 // Who writes the notes: OpenAI or Anthropic with a key, or Ollama at an address (on this computer or another;
 // anything that speaks OpenAI's API works), which is sent no key. OpenAI and Anthropic search the web
-// themselves; with Ollama the app searches first with Ollama's web search (an ollama.com key) and hands the
+// themselves; with Ollama, and with the model on this Mac ("up", see local.vow), the app searches first with Ollama's web search (an ollama.com key) and hands the
 // model what it found.
 pub struct AiSettings { provider: str, address: str, model: str, search: bool, connected: bool, think: bool, }
 
@@ -38,11 +38,20 @@ pub fn track_key(title: str, artist: str) -> str uses Alloc
     return sha256(f"{to_lower(title.trim())}\n{to_lower(artist.trim())}")[0..24];
 }
 
+// Whether the model runs on a server of your own, which is sent no key.
+pub fn own_server(p: str) -> bool
+  example own_server("up") and own_server("ollama")
+  example not own_server("openai")
+{
+    return p == "ollama" or p == "up";
+}
+
 pub fn is_provider(p: str) -> bool
   example is_provider("ollama")
+  example is_provider("up")
   example not is_provider("gemini")
 {
-    return p == "openai" or p == "anthropic" or p == "ollama";
+    return p == "openai" or p == "anthropic" or own_server(p);
 }
 
 // Each provider's key. OpenAI's and Anthropic's are needed; Ollama's (from ollama.com) only for its web search.
@@ -98,6 +107,7 @@ pub fn model_spec(s: AiSettings) -> str uses Alloc
   example model_spec(AiSettings { provider: "ollama", address: "http://127.0.0.1:11434/", model: "gemma4", search: false, connected: true, think: false, }) == "gemma4@http://127.0.0.1:11434"
   example model_spec(AiSettings { provider: "anthropic", address: "", model: "claude-sonnet-5-5", search: true, connected: true, think: false, }) == "anthropic:claude-sonnet-5-5"
 {
+    if s.provider == "up" { return f"local@{server_root(s.address)}"; }
     if s.provider == "ollama" { return f"{s.model}@{server_root(s.address)}"; }
     return f"{s.provider}:{s.model}";
 }
@@ -106,14 +116,15 @@ pub fn model_spec(s: AiSettings) -> str uses Alloc
 pub fn model_searches(s: AiSettings) -> bool
   example not model_searches(AiSettings { provider: "ollama", address: "x", model: "m", search: true, connected: true, think: false, })
 {
-    return s.search and s.provider != "ollama";
+    return s.search and not own_server(s.provider);
 }
 
 // ...or the app searches for it first (your own server).
 pub fn app_searches(s: AiSettings) -> bool
+  example app_searches(AiSettings { provider: "up", address: "x", model: "m", search: true, connected: true, think: false, })
   example app_searches(AiSettings { provider: "ollama", address: "x", model: "m", search: true, connected: true, think: false, })
 {
-    return s.search and s.provider == "ollama";
+    return s.search and own_server(s.provider);
 }
 
 // What to search for, as Ollama's web search takes it.
@@ -227,13 +238,27 @@ pub fn settings_from(text: str) -> AiSettings uses Alloc
 // Who wrote the notes, as the page shows it: "gemma4:latest · Ollama · web search".
 pub fn written_by(s: AiSettings, searched: bool) -> str uses Alloc
   example written_by(AiSettings { provider: "ollama", address: "x", model: "gemma4:latest", search: true, connected: true, think: false, }, true) == "gemma4:latest · Ollama · web search"
+  example written_by(AiSettings { provider: "up", address: "", model: "Gemma 4", search: false, connected: true, think: false, }, false) == "Gemma 4 · on this Mac"
   example written_by(AiSettings { provider: "openai", address: "", model: "gpt-5.4-mini", search: false, connected: true, think: false, }, false) == "gpt-5.4-mini · OpenAI"
 {
     var name = "Ollama";
+    if s.provider == "up" { name = "on this Mac"; }
     if s.provider == "openai" { name = "OpenAI"; }
     if s.provider == "anthropic" { name = "Anthropic"; }
     if searched { return f"{s.model} · {name} · web search"; }
     return f"{s.model} · {name}";
+}
+
+// Why the model chosen cannot be asked, for the page to explain: "off" (the one on this Mac is not running),
+// "connect" (no key or address) or "model" (none picked); "" when it can.
+pub fn no_model(s: AiSettings) -> str
+  example no_model(settings_from("up\n\n\nsearch\n")) == "off"
+  example no_model(settings_from("")) == "connect"
+  example no_model(AiSettings { provider: "openai", address: "", model: "", search: true, connected: true, think: false, }) == "model"
+  example no_model(AiSettings { provider: "openai", address: "", model: "m", search: true, connected: true, think: false, }) == ""
+{
+    if not s.connected { return if s.provider == "up" { "off" } else { "connect" }; }
+    return if s.model.len == 0 { "model" } else { "" };
 }
 
 // Notes as kept on disk: who wrote them on the first line ("by: ..."), then the notes.

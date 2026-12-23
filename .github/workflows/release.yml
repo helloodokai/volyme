@@ -31,9 +31,7 @@ jobs:
         run: for f in *.vow; do "$RUNNER_TEMP/vow/bin/vowc" test "$f"; done
       - name: Build (macOS)
         if: runner.os == 'macOS'
-        run: |
-          "$RUNNER_TEMP/vow/bin/vowc" build main.vow --app --release -o dist/Volyme.app
-          ditto -c -k --keepParent dist/Volyme.app "${{ matrix.asset }}"
+        run: ./build-mac.sh
       - name: Build (Linux)
         if: runner.os == 'Linux'
         env:

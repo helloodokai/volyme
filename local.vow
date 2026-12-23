@@ -1,0 +1,31 @@
+// The model on this Mac: up (github.com/helloodokai/up) sits inside the app, and gets and runs one model that every
+// app here shares. Pure: what up is asked and what it answered. main.vow runs it.
+
+import "notes";
+
+// up's place inside the app, beside the program that is running.
+pub fn up_beside(program: str) -> str uses Alloc
+  example up_beside("/Applications/Volyme.app/Contents/MacOS/Volyme") == "/Applications/Volyme.app/Contents/Resources/up"
+  example up_beside("./Volyme") == ""
+{
+    let parts = program.split("/Contents/MacOS/");
+    if parts.len < 2 { return ""; }
+    return f"{parts[0]}/Contents/Resources/up";
+}
+
+// The settings with what `up status` said filled in: the model's name, and its address while it runs. The address
+// can change each time it starts, so it is never kept.
+pub fn with_local(s: AiSettings, status: str) -> AiSettings uses Alloc
+  example with_local(settings_from("up\n\n\nsearch\n"), "{\"state\":\"ready\",\"name\":\"Gemma 4\",\"base_url\":\"http://127.0.0.1:81/v1\"}").connected
+  example model_spec(with_local(settings_from("up\n\n\nsearch\n"), "{\"state\":\"ready\",\"name\":\"Gemma 4\",\"base_url\":\"http://127.0.0.1:81/v1\"}")) == "local@http://127.0.0.1:81"
+  example with_local(settings_from("up\n\n\nsearch\n"), "{\"state\":\"stopped\",\"name\":\"Gemma 4\"}").model == "Gemma 4"
+  example not with_local(settings_from("up\n\n\nsearch\n"), "{\"state\":\"stopped\",\"name\":\"Gemma 4\"}").connected
+  example with_local(settings_from("up\n\n\nsearch\n"), "{\"name\":\"Gemma 4 26B (4-bit)\"}").model == "Gemma 4 26B"
+  example not with_local(settings_from("up\n\n\nsearch\n"), "").connected
+{
+    var out = s;
+    out.model = json_str(status, "name", "").split(" (")[0];
+    out.address = json_str(status, "base_url", "");
+    out.connected = json_str(status, "state", "") == "ready" and address_ok(out.address);
+    return out;
+}

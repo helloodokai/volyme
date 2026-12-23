@@ -12,6 +12,7 @@ const list = {
 };
 
 const LIST_WHY = {
+  off: "The model on this Mac is off. Turn it on in Settings, and it will make playlists from what is playing.",
   connect: "Choose a model in Settings, and it will make playlists from what is playing.",
   model: "Choose a model in Settings, and it will make playlists from what is playing.",
 };

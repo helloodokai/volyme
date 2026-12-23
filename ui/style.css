@@ -800,6 +800,7 @@ input::selection, textarea::selection { background: color-mix(in srgb, var(--acc
 
 /* ---------- modern finish: what WebKit (the Mac's WKWebView, WebKitGTK on Linux) can do; each extra is guarded ---------- */
 :root { color-scheme: dark; accent-color: var(--accent); }
+up-button { --up-ground: #151517; --up-ink: #f5f3ef; --up-soft: #9b968e; --up-accent: #9edb2e; margin-left: -10px; }
 body { -webkit-font-smoothing: antialiased; font-optical-sizing: auto; font-kerning: normal; }
 .vol, .rvol, time, #pos, #left, .stats b { font-variant-numeric: tabular-nums; }
 .prose p, .say { text-wrap: pretty; hanging-punctuation: first allow-end; }

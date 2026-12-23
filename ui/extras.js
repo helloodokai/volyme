@@ -124,7 +124,7 @@ async function weekNote(note, again, fresh) {
   if (!s.stream) {
     note.classList.remove("writing");
     if (s.error === "few") note.textContent = "A few more songs and there will be a note on your week here.";
-    else if (s.error === "connect" || s.error === "model") note.textContent = "Choose a model in Settings and a note on your week will be written here.";
+    else if (noModel(s.error)) note.textContent = noModel(s.error);
     else note.textContent = "The note on your week could not be written just now.";
     return;
   }
@@ -179,7 +179,7 @@ async function writeTaste(box, write, said, fit) {
   if (!s.stream) {
     write.disabled = false;
     said.textContent = s.error === "few" ? "A little more listening first."
-      : s.error === "connect" || s.error === "model" ? "Choose a model in Settings first." : "Could not write it just now.";
+      : noModel(s.error) || "Could not write it just now.";
     return;
   }
   const id = tasteStream = s.stream;

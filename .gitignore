@@ -3,3 +3,5 @@
 dist/
 /Volyme/
 *.tested.json
+Volyme-macos-arm64.zip
+Volyme-linux-x86_64.tar.gz

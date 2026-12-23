@@ -180,7 +180,7 @@ const SCORES = [["energy", "Energy"], ["brightness", "Bright"], ["dance", "Dance
 // A model on this Mac does one thing at a time well, so there cards wait while notes are being written;
 // a model in the cloud writes both at once. Cards are asked for one at a time either way (the mood map may want
 // many), each as a stream so no other call waits on it.
-const onThisMachine = s => s.provider === "ollama" && !/ollama\.com/.test(s.address);
+const onThisMachine = s => s.provider === "up" || (s.provider === "ollama" && !/ollama\.com/.test(s.address));
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const notesBusy = () => Boolean(notes.stream) || (!$("notes").hidden && Boolean(notes.track) && !notes.done);
 let cardQueue = Promise.resolve();
@@ -338,6 +338,7 @@ function pauseNotes() {
 }
 
 const WHY = {
+  off: "The model on this Mac is off. Turn it on in Settings, and notes will be written for each track as it plays.",
   connect: "Choose who writes the notes in Settings, and they will be written for each track as it plays.",
   model: "Choose a model in Settings, and notes will be written for each track as it plays.",
 };
@@ -469,7 +470,7 @@ async function openSettings() {
   $("n-bytes").textContent = sizeWords(k.bytes);
   $("dir-data").textContent = k.data_dir; $("dir-cache").textContent = k.cache_dir;
   $("ai-address").value = s.address || "";
-  showProvider(s.provider);
+  showProvider(!s.model && !s.connected && await localHere ? "up" : s.provider);   // nothing chosen yet: offer the one on this Mac
   $("version").textContent = await vow.current_version();
   const n = await vow.update_news().catch(() => null);
   if (n && n.latest && n.tell && !$("update-check").dataset.latest) offerUpdate(n.latest);
@@ -538,6 +539,8 @@ async function showProvider(provider) {
   const ollama = provider === "ollama";
   for (const id of ["ai-key-row", "ai-keyed", "ai-models"]) $(id).hidden = true;
   $("ai-address-row").hidden = !ollama;
+  $("ai-local-row").hidden = provider !== "up";
+  $("ai-model-row").hidden = provider === "up";
   $("ai-key").placeholder = KEY_HINT[provider] || "";
   say("");
   if (ollama && !$("ai-address").value.trim()) $("ai-address").value = "http://127.0.0.1:11434";   /* Ollama's own */
@@ -548,6 +551,7 @@ function listModels(provider) {
   const none = e => ({ models: [], suggested: "", error: String(e.message || e) });
   if (provider === "openai") return vow.openai_models().catch(none);
   if (provider === "anthropic") return vow.anthropic_models().catch(none);
+  if (provider === "up") return localModels().catch(none);
   return vow.ollama_models($("ai-address").value.trim()).catch(none);
 }
 
@@ -556,7 +560,8 @@ async function loadModels() {
   say("");
   const c = await listModels(provider);
   if (provider !== showing) return;
-  if (provider !== "ollama") { $("ai-key-row").hidden = c.error !== "no key"; $("ai-keyed").hidden = c.error === "no key"; }
+  if (provider === "up" && !c.models.length) return;   // the button says what it is doing
+  if (KEY_HINT[provider]) { $("ai-key-row").hidden = c.error !== "no key"; $("ai-keyed").hidden = c.error === "no key"; }
   if (!c.models.length) {
     say(provider === "ollama" ? `Ollama did not answer at that address${c.error ? ` (${c.error})` : ""}. Is it running?`
                               : c.error === "no key" ? "" : `${provider === "openai" ? "OpenAI" : "Anthropic"} did not list any models: ${c.error || "check the key"}.`);
@@ -575,7 +580,7 @@ async function loadModels() {
 
 // Ollama searches with its own key, asked for only while search is on
 async function showSearchKey() {
-  const want = showing === "ollama" && $("ai-search").checked;
+  const want = !KEY_HINT[showing] && $("ai-search").checked;
   const ready = want && await vow.ollama_search_ready().catch(() => false);
   $("ai-ollama-note").hidden = !want || ready;
   $("ai-search-key").hidden = !want || ready;

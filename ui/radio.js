@@ -35,7 +35,7 @@ function radioStation() {
 async function radioBatch() {
   const station = JSON.stringify(radioStation());
   const s = await vow.radio_start(station).catch(e => ({ stream: 0, error: String(e.message || e) }));
-  if (!s.stream) throw new Error(s.error === "connect" || s.error === "model" ? "Choose a model in Settings first" : "The model didn't answer");
+  if (!s.stream) throw new Error(noModel(s.error) || "The model didn't answer");
   let text = "";
   for (;;) {
     const p = await streamPoll(s.stream).catch(e => ({ text: "", done: true, error: "failed" }));
