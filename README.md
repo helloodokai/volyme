@@ -56,6 +56,9 @@ system keychain.
 
 ## Install
 
+On a Mac with Apple silicon and macOS 26, [download Volyme.dmg](https://github.com/helloodokai/volyme/releases/latest/download/Volyme.dmg), open it and drag
+Volyme to Applications. Or, on a Mac or Linux:
+
 ```sh
 curl -fsSL https://raw.githubusercontent.com/helloodokai/volyme/main/install.sh | sh
 ```
@@ -86,6 +89,7 @@ vowc test main.vow                 # every example in the code
 vowc run main.vow --app            # run it
 vowc build main.vow --app --release -o Volyme.app
 ./build-mac.sh                     # the Mac release, with up inside
+NOTARY_PROFILE=volyme ./package-mac.sh   # signs and notarizes it: Volyme.dmg and the zip
 vowc run main.vow --app --target ios       # the same app on an iPhone, in the iOS Simulator (a Mac with Xcode)
 vowc build main.vow --app --target ios     # for your own iPhone, signed with your Xcode profile
 ```
