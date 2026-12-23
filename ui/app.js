@@ -212,7 +212,7 @@ function madeCover(big, small) {
   x.fillText((small || "").toUpperCase().slice(0, 34), pad, pad + 16);
   if ("letterSpacing" in x) x.letterSpacing = "-1px";
   // the name, as large as fits in three lines
-  const words = (big || "Noson").split(/\s+/);
+  const words = (big || "Volyme").split(/\s+/);
   let size = 92, lines = [];
   for (; size >= 40; size -= 4) {
     x.font = `650 ${size}px ${font}`;
@@ -309,7 +309,7 @@ function renderNow() {
   $("nope").dataset.tip = isDisliked(t) ? "Not for me (again to undo)  −" : "Not for me  −";
   showLike(t);
   showMoments(g);
-  document.title = t.title ? `${t.title} · ${t.artist || t.source || "Noson"}` : "Noson";
+  document.title = t.title ? `${t.title} · ${t.artist || t.source || "Volyme"}` : "Volyme";
 
   const on = playing(g);
   const icon = on ? "#i-pause" : "#i-play", use = $("toggle").querySelector("use");
@@ -836,9 +836,9 @@ function paintLike(b, s, key) {
   b.setAttribute("aria-pressed", String(on));
   b.disabled = Boolean(asked && !s.error && s.id === "");
   b.dataset.tip = !asked ? `Liked Songs${key}`
-    : s.error === "again" ? "Sign in to Spotify again so Noson can use Liked Songs (opens Settings)"
+    : s.error === "again" ? "Sign in to Spotify again so Volyme can use Liked Songs (opens Settings)"
     : s.error === "signin" ? "Couldn't sign in to Spotify (opens Settings)"
-    : s.error === "busy" ? "Spotify asked Noson to slow down; try again in a few minutes"
+    : s.error === "busy" ? "Spotify asked Volyme to slow down; try again in a few minutes"
     : s.error ? "Couldn't reach Spotify"
     : s.id === "" ? "Not on Spotify"
     : on ? `In Liked Songs (again to take out)${key}` : `Add to Liked Songs${key}`;
@@ -877,7 +877,7 @@ async function toggleLike(t, b) {
   const s = spotifyLikes.get(k);
   if (s && (s.error === "again" || s.error === "signin")) { openSettings(); return; }
   if (!s || s instanceof Promise || !s.id) return;
-  if (unknown && s.liked) return;                  // it showed empty only because Noson hadn't asked: already liked
+  if (unknown && s.liked) return;                  // it showed empty only because Volyme hadn't asked: already liked
   const on = !s.liked;
   spotifyLikes.set(k, { id: s.id, liked: on });
   if (on) chosen(b);

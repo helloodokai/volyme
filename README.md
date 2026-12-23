@@ -1,15 +1,15 @@
-<p align="center"><img src="icon.png" width="128" alt="Noson"></p>
+<p align="center"><img src="icon.png" width="128" alt="Volyme"></p>
 
-<h1 align="center">Noson</h1>
+<h1 align="center">Volyme</h1>
 
-<p align="center">A small, fast controller for your Sonos speakers, for macOS and Linux.<br>
+<p align="center">A small, fast controller for your Sonos speakers, for macOS and Linux. Say it VOL-im.<br>
 An <a href="https://odok.ai">Odokai</a> app, written in <a href="https://github.com/helloodokai/vow">Vow</a>.</p>
 
-<p align="center"><a href="https://helloodokai.github.io/noson/">helloodokai.github.io/noson</a></p>
+<p align="center"><a href="https://helloodokai.github.io/volyme/">helloodokai.github.io/volyme</a></p>
 
 ---
 
-Noson finds the speakers on your network and lets you play, pause, skip, group rooms and turn them up,
+Volyme finds the speakers on your network and lets you play, pause, skip, group rooms and turn them up,
 from a window or from the menu bar. No account, no sign-in, no cloud: it talks to the speakers directly.
 
 - **Now playing**: album art, the room or group, volume for each room, drag rooms together to group them.
@@ -20,17 +20,17 @@ from a window or from the menu bar. No account, no sign-in, no cloud: it talks t
 - **Even out**: a group whose speakers differ gets Even out, which sets every speaker to their average. Or set Settings to keep grouped speakers even: then the group, or any one room, moves them all together.
 - **Speaker icons**: each room shows what kind of speaker it is (a speaker, a big speaker, a portable, a soundbar, an amp or a sub), read once from the speaker; hover for its model.
 - **Open in Spotify or Apple Music**: every song in Heard, Saved, playlists and the mood map has a small icon that opens it in the Spotify or Music app (Apple Music at the song itself), or on the web when the app isn't installed. Pick Spotify, Apple Music or both in Settings.
-- **Your Spotify playlists**: sign in to Spotify once in Settings and your playlists sit under Favourites, with a box to find one. A tap plays it on the room on screen through your Sonos's own Spotify account, and Noson's usual controls take it from there. Noson's own playlists and the mood map's picks have Save to Spotify, which makes them a private playlist there. Sign-in needs your developer key and `http://127.0.0.1:8899/callback` added as a Redirect URI in that app's settings.
-- **Play these**: a playlist or the mood map's picks play on the room on screen, through the Spotify account your Sonos already has. Noson finds each song with a free Spotify developer key of your own (Settings), kept in the system keychain.
-- **Ask your house**: press A and say what you want, like "something mellow for the kitchen while I cook" or "turn the den down and play what I liked last Sunday". Your model writes a short plan; Noson keeps only steps it already knows (volume, mute, play, pause, skip, group, a Sonos favourite, songs through Spotify) and does them, showing each.
+- **Your Spotify playlists**: sign in to Spotify once in Settings and your playlists sit under Favourites, with a box to find one. A tap plays it on the room on screen through your Sonos's own Spotify account, and Volyme's usual controls take it from there. Volyme's own playlists and the mood map's picks have Save to Spotify, which makes them a private playlist there. Sign-in needs your developer key and `http://127.0.0.1:8899/callback` added as a Redirect URI in that app's settings.
+- **Play these**: a playlist or the mood map's picks play on the room on screen, through the Spotify account your Sonos already has. Volyme finds each song with a free Spotify developer key of your own (Settings), kept in the system keychain.
+- **Ask your house**: press A and say what you want, like "something mellow for the kitchen while I cook" or "turn the den down and play what I liked last Sunday". Your model writes a short plan; Volyme keeps only steps it already knows (volume, mute, play, pause, skip, group, a Sonos favourite, songs through Spotify) and does them, showing each.
 - **Your taste**: a short profile your model writes from what you saved, turned down and skipped, and when you listen. It's yours to edit, and playlists, mood picks, the DJ and Ask your house lean on it.
 - **The DJ**: between songs, one line on how the next follows the last. Off in Settings.
 - **Room habits**: when music starts in a room, a quiet line says how loud it usually plays at this time of day and what, with a tap to set that volume or find songs with that feel.
-- **Your listening**: this week first, with a short note from your model on how it went, artists new to you, and the genres, moods and energy of what you played (from the mood map's sound cards); then plays over the last two weeks and through the day, and your top artists, songs, rooms and sources, from what Noson has heard.
+- **Your listening**: this week first, with a short note from your model on how it went, artists new to you, and the genres, moods and energy of what you played (from the mood map's sound cards); then plays over the last two weeks and through the day, and your top artists, songs, rooms and sources, from what Volyme has heard.
 - **Aura strength**: Settings sets how strong the glow behind the cover is, or turns it off.
-- **Media keys**: on a Mac, F7, F8 and F9 (and headphone buttons) go back, play or pause, and skip in the room on screen once a room is playing from Noson (the Mac sends them to the app that last played sound), and Control Center's Now Playing shows the song and its cover. The volume keys stay with the Mac's own volume; ↑ ↓ turn the speakers up and down.
+- **Media keys**: on a Mac, F7, F8 and F9 (and headphone buttons) go back, play or pause, and skip in the room on screen once a room is playing from Volyme (the Mac sends them to the app that last played sound), and Control Center's Now Playing shows the song and its cover. The volume keys stay with the Mac's own volume; ↑ ↓ turn the speakers up and down.
 - **Keys**: Space plays or pauses, ← and → skip, ↑ and ↓ change the volume, + saves the song and − marks it not for you, N opens the story and P makes more like this, U shows Up next, A asks your house, Esc goes back to now playing.
-- **Updates**: Noson checks GitHub for a new version once a day and says so with a small note at the top (and a system notification, once). Update installs it; Later skips that version.
+- **Updates**: Volyme checks GitHub for a new version once a day and says so with a small note at the top (and a system notification, once). Update installs it; Later skips that version.
 - **Where it's from**: the service playing (Spotify, Apple Music, TuneIn, AirPlay and others) shows quietly beside the room names.
 - **Aura**: a soft glow in the song's colours breathes behind the cover, swelling on the beat. Sonos doesn't share the sound itself, so it's an impression made from the song's tempo, energy and the room's volume, not a measurement.
 - **Room sound**: bass, treble and loudness for each room. The speaker keeps them, so they hold in every app.
@@ -44,7 +44,7 @@ from a window or from the menu bar. No account, no sign-in, no cloud: it talks t
   three moods, and a radar of energy, brightness, danceability, acoustic, vocals and tempo. It's the model's
   judgement, guided by the song's measured tempo, genres and year from [Deezer](https://developers.deezer.com)'s
   open catalogue, which the card also shows.
-- **Mood map** (optional): every song you've heard, placed by its sound card, brightness across and energy up. A soft colour field shows where your listening sits, a trail joins your last few songs, and the songs nearest the dot light up. Mood radio fills the room's queue with your songs that feel like the dot, or drifting from it to a second ring you place (say calm to lively over an hour), with new songs from your model mixed in if you like. Once started it plays from the Sonos queue, so Noson can close. Settings can place songs in the background while Noson is open.
+- **Mood map** (optional): every song you've heard, placed by its sound card, brightness across and energy up. A soft colour field shows where your listening sits, a trail joins your last few songs, and the songs nearest the dot light up. Mood radio fills the room's queue with your songs that feel like the dot, or drifting from it to a second ring you place (say calm to lively over an hour), with new songs from your model mixed in if you like. Once started it plays from the Sonos queue, so Volyme can close. Settings can place songs in the background while Volyme is open.
   Drag the dot to a feel to see your songs near it, and ask the model for new ones there.
   Songs the model names are checked against [MusicBrainz](https://musicbrainz.org); any it doesn't know are marked.
 - **More like this** (optional): ask the same model for 20 songs that follow the one playing, then export them
@@ -56,34 +56,34 @@ system keychain.
 ## Install
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/helloodokai/noson/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/helloodokai/volyme/main/install.sh | sh
 ```
 
-On a Mac with Apple silicon this puts `Noson.app` in Applications and opens it. On Linux (x86_64) it
-installs to `~/.local/share/noson`, adds Noson to your apps menu and a `noson` command; the window opens
+On a Mac with Apple silicon this puts `Volyme.app` in Applications and opens it. On Linux (x86_64) it
+installs to `~/.local/share/volyme`, adds Volyme to your apps menu and a `volyme` command; the window opens
 in Chrome, Edge or Chromium as an app window, or in your browser. On other machines the installer builds
-Noson with Vow, which needs a C compiler and python3. Run the same line again to update, or use Check for updates in Settings.
+Volyme with Vow, which needs a C compiler and python3. Run the same line again to update, or use Check for updates in Settings.
 
-To remove it: delete `Noson.app` (macOS) or `~/.local/share/noson`, `~/.local/bin/noson` and
-`~/.local/share/applications/noson.desktop` (Linux). Your saved things are in `~/.config/noson` and
-`~/.cache/noson`.
+To remove it: delete `Volyme.app` (macOS) or `~/.local/share/volyme`, `~/.local/bin/volyme` and
+`~/.local/share/applications/volyme.desktop` (Linux). Your saved things are in `~/.config/volyme` and
+`~/.cache/volyme`.
 
-Noson checks GitHub for a newer release from Settings, and updates itself with one more click.
+Volyme checks GitHub for a newer release from Settings, and updates itself with one more click.
 
-## Support Noson
+## Support Volyme
 
-Noson is free. If it's earned a place in your menu bar, you can [sponsor it on GitHub](https://github.com/sponsors/helloodokai) or [buy us a coffee on Ko-fi](https://ko-fi.com/helloodokai).
+Volyme is free. If it's earned a place in your menu bar, you can [sponsor it on GitHub](https://github.com/sponsors/helloodokai) or [buy us a coffee on Ko-fi](https://ko-fi.com/helloodokai).
 Both are in Settings too.
 
 ## Build it yourself
 
-Noson is a [Vow](https://github.com/helloodokai/vow) program: `main.vow` and its modules hold the app,
+Volyme is a [Vow](https://github.com/helloodokai/vow) program: `main.vow` and its modules hold the app,
 `ui/` holds the page it shows. With Vow at the version in `VOW_REF`:
 
 ```sh
 vowc test main.vow                 # every example in the code
 vowc run main.vow --app            # run it
-vowc build main.vow --app --release -o Noson.app
+vowc build main.vow --app --release -o Volyme.app
 vowc run main.vow --app --target ios       # the same app on an iPhone, in the iOS Simulator (a Mac with Xcode)
 vowc build main.vow --app --target ios     # for your own iPhone, signed with your Xcode profile
 ```
@@ -97,10 +97,10 @@ Releases are built by GitHub Actions when a `v*` tag is pushed.
 
 ## Privacy
 
-Noson talks to your speakers on the local network. It only reaches the internet for album art,
+Volyme talks to your speakers on the local network. It only reaches the internet for album art,
 Wikipedia pictures of the artist, Apple's music search (album covers for saved songs) and, if you turn
 them on, the model and web search you choose. It has no analytics.
 
 ---
 
-Noson is not made by or affiliated with Sonos, Inc. Sonos is a trademark of Sonos, Inc.
+Volyme is not made by or affiliated with Sonos, Inc. Sonos is a trademark of Sonos, Inc.

@@ -1,5 +1,5 @@
 name: release
-# Push a tag like v1.0.0 to build Noson for macOS and Linux and publish it as a release.
+# Push a tag like v1.0.0 to build Volyme for macOS and Linux and publish it as a release.
 on:
   push:
     tags: ['v*']
@@ -12,9 +12,9 @@ jobs:
       matrix:
         include:
           - os: macos-latest
-            asset: Noson-macos-arm64.zip
+            asset: Volyme-macos-arm64.zip
           - os: ubuntu-latest
-            asset: Noson-linux-x86_64.tar.gz
+            asset: Volyme-linux-x86_64.tar.gz
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -32,17 +32,17 @@ jobs:
       - name: Build (macOS)
         if: runner.os == 'macOS'
         run: |
-          "$RUNNER_TEMP/vow/bin/vowc" build main.vow --app --release -o dist/Noson.app
-          ditto -c -k --keepParent dist/Noson.app "${{ matrix.asset }}"
+          "$RUNNER_TEMP/vow/bin/vowc" build main.vow --app --release -o dist/Volyme.app
+          ditto -c -k --keepParent dist/Volyme.app "${{ matrix.asset }}"
       - name: Build (Linux)
         if: runner.os == 'Linux'
         env:
           VOW_PORTABLE: "1"   # any x86-64 CPU, not just ones like the runner's (its AVX-512 crashed older CPUs)
         run: |
-          mkdir -p dist/Noson
-          "$RUNNER_TEMP/vow/bin/vowc" build main.vow --app --release -o dist/Noson/Noson
-          cp icon.png dist/Noson/icon.png
-          tar -czf "${{ matrix.asset }}" -C dist Noson
+          mkdir -p dist/Volyme
+          "$RUNNER_TEMP/vow/bin/vowc" build main.vow --app --release -o dist/Volyme/Volyme
+          cp icon.png dist/Volyme/icon.png
+          tar -czf "${{ matrix.asset }}" -C dist Volyme
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.asset }}
@@ -59,6 +59,6 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" assets/* --repo "$GITHUB_REPOSITORY" --title "Noson $GITHUB_REF_NAME" \
-            --notes "Install or update: curl -fsSL https://raw.githubusercontent.com/helloodokai/noson/main/install.sh | sh" \
+          gh release create "$GITHUB_REF_NAME" assets/* --repo "$GITHUB_REPOSITORY" --title "Volyme $GITHUB_REF_NAME" \
+            --notes "Install or update: curl -fsSL https://raw.githubusercontent.com/helloodokai/volyme/main/install.sh | sh" \
             || gh release upload "$GITHUB_REF_NAME" assets/* --clobber --repo "$GITHUB_REPOSITORY"

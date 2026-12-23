@@ -1,5 +1,5 @@
 /* The Mac's media keys (F7, F8, F9, and F10 to F12 for the volume), headphone buttons and Control Center's Now Playing control the room on
-   screen. The page plays a moment of silence, on a loop, while the room plays: that makes Noson the Mac's
+   screen. The page plays a moment of silence, on a loop, while the room plays: that makes Volyme the Mac's
    "now playing" app, so the keys come here, and Now Playing shows the song and its cover. With the function
    keys pressed as plain F7 to F9 (fn held, or the keyboard set that way) the window takes them too. */
 
@@ -55,7 +55,7 @@ let nowShown = "";
 function mediaSync() {
   const g = current();
   if (!g || !mediaApi) return;
-  // this Mac's own music already has the keys and Now Playing: Noson must not take them from it
+  // this Mac's own music already has the keys and Now Playing: Volyme must not take them from it
   if (isMac(g)) {
     if (!mediaHold.paused) mediaHold.pause();
     if (nowShown) { nowShown = ""; mediaApi.metadata = null; mediaApi.playbackState = "none"; }

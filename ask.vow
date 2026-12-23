@@ -1,11 +1,11 @@
 import "playlist";
 import "taste";
 
-// Ask your house: a request in your own words becomes a short plan of things Noson already does. The model only
-// writes the plan; Noson reads it here, keeps the steps it knows and drops the rest, and the page carries them out.
+// Ask your house: a request in your own words becomes a short plan of things Volyme already does. The model only
+// writes the plan; Volyme reads it here, keeps the steps it knows and drops the rest, and the page carries them out.
 // Pure.
 
-// What a step can do: room is a room's name as Noson shows it; rooms are for group.
+// What a step can do: room is a room's name as Volyme shows it; rooms are for group.
 pub fn ask_acts() -> List[str] uses Alloc
   example ask_acts().len == 12
 {
@@ -25,7 +25,7 @@ pub struct Step {
 pub struct Plan { say: str, steps: List[Step], }
 
 pub fn ask_system() -> str {
-    return "You control a home's Sonos speakers for its owner, through Noson. Answer with one JSON object and nothing else, no markdown: {\"say\": \"one short sentence telling them what you are doing\", \"steps\": [...]}. Each step is one of: {\"do\": \"volume\", \"room\": R, \"level\": 0-100}, {\"do\": \"mute\", \"room\": R}, {\"do\": \"unmute\", \"room\": R}, {\"do\": \"play\", \"room\": R}, {\"do\": \"pause\", \"room\": R}, {\"do\": \"next\", \"room\": R}, {\"do\": \"previous\", \"room\": R}, {\"do\": \"group\", \"rooms\": [R, ...]} (the first room leads; the others join it), {\"do\": \"ungroup\", \"room\": R}, {\"do\": \"favourite\", \"room\": R, \"name\": a favourite's exact name}, {\"do\": \"songs\", \"room\": R, \"songs\": [{\"title\": T, \"artist\": A}, ...]} (up to 20 real songs, in the order to play), {\"do\": \"radio\", \"room\": R, \"seed\": what the station starts from, in a few words} (a station that keeps going, steered by what they skip and keep; use it when they ask for radio or for music to keep on playing). R is a room's exact name. A step on a room acts on its whole group. Use only these steps and only the rooms and favourites listed. \"Turn it down\" means about 8 lower, \"up\" about 8 higher; never go above 70 unless asked. For music to fit a mood, prefer songs the owner saved or played that fit, then songs like them that you are sure exist. If you cannot do what is asked, say so in say and give no steps.";
+    return "You control a home's Sonos speakers for its owner, through Volyme. Answer with one JSON object and nothing else, no markdown: {\"say\": \"one short sentence telling them what you are doing\", \"steps\": [...]}. Each step is one of: {\"do\": \"volume\", \"room\": R, \"level\": 0-100}, {\"do\": \"mute\", \"room\": R}, {\"do\": \"unmute\", \"room\": R}, {\"do\": \"play\", \"room\": R}, {\"do\": \"pause\", \"room\": R}, {\"do\": \"next\", \"room\": R}, {\"do\": \"previous\", \"room\": R}, {\"do\": \"group\", \"rooms\": [R, ...]} (the first room leads; the others join it), {\"do\": \"ungroup\", \"room\": R}, {\"do\": \"favourite\", \"room\": R, \"name\": a favourite's exact name}, {\"do\": \"songs\", \"room\": R, \"songs\": [{\"title\": T, \"artist\": A}, ...]} (up to 20 real songs, in the order to play), {\"do\": \"radio\", \"room\": R, \"seed\": what the station starts from, in a few words} (a station that keeps going, steered by what they skip and keep; use it when they ask for radio or for music to keep on playing). R is a room's exact name. A step on a room acts on its whole group. Use only these steps and only the rooms and favourites listed. \"Turn it down\" means about 8 lower, \"up\" about 8 higher; never go above 70 unless asked. For music to fit a mood, prefer songs the owner saved or played that fit, then songs like them that you are sure exist. If you cannot do what is asked, say so in say and give no steps.";
 }
 
 // The request with everything the model needs to act on it.
@@ -64,7 +64,7 @@ fn known_act(act: str) -> bool uses Alloc
     return false;
 }
 
-// The plan in the model's reply: only steps Noson knows, each with what it needs; volumes kept within 0 to 100.
+// The plan in the model's reply: only steps Volyme knows, each with what it needs; volumes kept within 0 to 100.
 pub fn ask_plan(answer: str) -> Plan uses Alloc
   example ask_plan("{\"say\": \"Done\", \"steps\": [{\"do\": \"volume\", \"room\": \"Den\", \"level\": 140}]}").steps[0].level == 100
   example ask_plan("{\"say\": \"Done\", \"steps\": [{\"do\": \"format_disk\", \"room\": \"Den\"}]}").steps.len == 0

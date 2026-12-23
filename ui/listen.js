@@ -484,7 +484,7 @@ function updateSaid(text) { $("update-said").hidden = !text; $("update-intro").h
 function offerUpdate(latest) {
   const b = $("update-check");
   b.dataset.latest = latest; b.textContent = `Update to ${latest}`; b.classList.add("go");
-  updateSaid(`Noson ${latest} is out. Your saved songs, notes and settings stay as they are.`);
+  updateSaid(`Volyme ${latest} is out. Your saved songs, notes and settings stay as they are.`);
 }
 
 $("update-check").onclick = async () => {
@@ -492,7 +492,7 @@ $("update-check").onclick = async () => {
   if (b.dataset.latest) {   // second press: install it
     b.disabled = true;
     updateSaid(await vow.install_update()
-      ? "Updating in the background. On a Mac, Noson closes and opens again when it's done; elsewhere, start Noson again in a minute."
+      ? "Updating in the background. On a Mac, Volyme closes and opens again when it's done; elsewhere, start Volyme again in a minute."
       : "Could not start the update. Run the install line from the website instead.");
     return;
   }
@@ -510,15 +510,15 @@ async function updateNews() {
   const n = await vow.update_news().catch(() => null);
   const box = $("news");
   if (!n || !n.tell) { box.hidden = true; return; }
-  $("news-text").textContent = `Noson ${n.latest} is out`;
+  $("news-text").textContent = `Volyme ${n.latest} is out`;
   box.dataset.latest = n.latest;
   box.hidden = false;
 }
 $("news-update").onclick = async () => {
   const ok = await vow.install_update().catch(() => false);
-  $("news-text").textContent = ok ? "Updating… Noson will reopen when it's done" : "Get it from the website";
+  $("news-text").textContent = ok ? "Updating… Volyme will reopen when it's done" : "Get it from the website";
   for (const id of ["news-update", "news-later"]) $(id).hidden = true;
-  if (!ok) openLink("https://helloodokai.github.io/noson/");
+  if (!ok) openLink("https://helloodokai.github.io/volyme/");
   setTimeout(() => { $("news").hidden = true; }, 6000);
 };
 $("news-later").onclick = () => { vow.skip_update($("news").dataset.latest).catch(() => {}); $("news").hidden = true; };

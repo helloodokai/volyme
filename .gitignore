@@ -1,5 +1,5 @@
 .DS_Store
 *.app/
 dist/
-/Noson/
+/Volyme/
 *.tested.json

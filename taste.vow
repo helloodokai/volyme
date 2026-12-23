@@ -149,7 +149,7 @@ pub fn taste_system() -> str {
 pub fn taste_prompt(facts: str) -> str uses Alloc
   example taste_prompt("x").ends_with("Write my taste profile.")
 {
-    return f"What Noson knows about my listening:\n\n{facts}\n\nWrite my taste profile.";
+    return f"What Volyme knows about my listening:\n\n{facts}\n\nWrite my taste profile.";
 }
 
 // A prompt with the listener's taste added, when there is one.

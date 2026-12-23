@@ -6,13 +6,13 @@
    or the room plays something else.
    Uses app.js's helpers ($, el, current, playing, names, render) and listen.js's streams. */
 
-const RADIO_KEY = "noson.radio";
+const RADIO_KEY = "volyme.radio";
 const NUDGES = { calmer: "livelier", livelier: "calmer", older: "newer", newer: "older", deeper: "" };
 let radio = radioFresh();
 let radioBusy = false, radioChecked = 0, radioSaid = "", radioSaidTimer = 0;
 
 function radioFresh() {
-  return { on: false, group: "", seed: "", had: [], skipped: [], nudges: [], mix: localStorage.getItem("noson.radio-mix") || "mixed",
+  return { on: false, group: "", seed: "", had: [], skipped: [], nudges: [], mix: localStorage.getItem("volyme.radio-mix") || "mixed",
            top: [], cur: null, curAt: 0, strays: 0, line: [] };   // line: what was lined up, in order, for a room that can't say
 }
 function radioKeep() { localStorage.setItem(RADIO_KEY, JSON.stringify(radio)); }
@@ -31,7 +31,7 @@ function radioStation() {
   return { seed: radio.seed, had: radio.had, skipped: [...radio.skipped, ...nope], kept, nudges: radio.nudges, mix: radio.mix, top: radio.top };
 }
 
-// The next ten songs, as the model names them and Noson keeps them (new to the station, none you turned down).
+// The next ten songs, as the model names them and Volyme keeps them (new to the station, none you turned down).
 async function radioBatch() {
   const station = JSON.stringify(radioStation());
   const s = await vow.radio_start(station).catch(e => ({ stream: 0, error: String(e.message || e) }));
@@ -93,7 +93,7 @@ async function radioStart(g, seed, { first = null, keep = false } = {}) {
 }
 
 // Where in its queue the group is, -1 when it isn't playing from one; and how many songs come after.
-// This Mac has no queue to read, so there Noson goes by what it lined up itself.
+// This Mac has no queue to read, so there Volyme goes by what it lined up itself.
 async function queueSpot(g) {
   if (isMac(g)) return g.track.service === "Spotify" ? 0 : -1;
   const u = await vow.up_next(g.host).catch(() => null);
@@ -152,7 +152,7 @@ function radioNudge(n) {
 function radioMix(m) {
   if (radio.mix === m) return;
   radio.mix = m;
-  localStorage.setItem("noson.radio-mix", m);
+  localStorage.setItem("volyme.radio-mix", m);
   radioKeep();
   renderAir();
   const g = home && home.groups.find(x => x.id === radio.group);

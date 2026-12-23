@@ -1,7 +1,7 @@
-// Noson: a controller for Sonos speakers, made with Vow by Odokai (https://github.com/helloodokai/noson).
+// Volyme: a controller for Sonos speakers, made with Vow by Odokai (https://github.com/helloodokai/volyme).
 // A window that finds the speakers on this network and plays, groups and turns them up. On a Mac, the Mac itself is
 // one of the rooms: whatever it is playing, in any app.
-//   vowc run main.vow --app        (or: vowc build main.vow --app, then open "Noson.app")
+//   vowc run main.vow --app        (or: vowc build main.vow --app, then open "Volyme.app")
 // A native window on macOS; on Windows and Linux the same program opens its page in a browser app window.
 // The page in ui/ can call these pub functions and nothing else. Every speaker call is checked to stay on
 // a private address, so the page can never point the app at the internet. From outside come album art,
@@ -110,7 +110,7 @@ pub fn state(speaker: str) -> Home
 pub fn has_mac() -> bool uses Fs(read) { return file_exists("/usr/bin/osascript"); }
 
 fn mac_file() -> str uses Env, Alloc { return f"{cache_dir()}/this-mac.json"; }
-// Kept once Spotify or Music has let Noson speak to it, so reading never makes macOS ask out of the blue.
+// Kept once Spotify or Music has let Volyme speak to it, so reading never makes macOS ask out of the blue.
 fn mac_allowed_file() -> str uses Env, Alloc { return f"{cache_dir()}/this-mac-allowed.txt"; }
 
 // A house with no Sonos in it, for this Mac to be the one room of.
@@ -466,8 +466,8 @@ fn spotify_token() -> str uses Secret, Net("accounts.spotify.com") timeout 8 {
 
 // --- your Spotify playlists: sign in once, then play any of them on Sonos ---
 
-// "nokey" (no developer key yet), "needid" (a key saved before Noson kept the Client ID; save it again),
-// "out" (key ready, not signed in), "again" (signed in before Noson could use Liked Songs; sign in again), "more"
+// "nokey" (no developer key yet), "needid" (a key saved before Volyme kept the Client ID; save it again),
+// "out" (key ready, not signed in), "again" (signed in before Volyme could use Liked Songs; sign in again), "more"
 // (signed in, but before the radio could read your top tracks or this Mac could be given songs; sign in again for them) or "in".
 pub fn spotify_account() -> str uses Env, Fs(read), Secret {
     if not spotify_connected() { return "nokey"; }
@@ -495,7 +495,7 @@ pub fn spotify_sign_in() -> SignIn uses Env, Fs(read), Proc, Rand, Net("127.0.0.
 }
 
 fn signed_in_page(said: str) -> str uses Alloc {
-    return f"<!doctype html><meta charset=utf-8><title>Noson</title><body style=\"font:16px -apple-system,system-ui,sans-serif;padding:48px;background:#111;color:#eee\"><p>{xml_escape(said)}</p><p style=\"opacity:.6\">You can close this tab and go back to Noson.</p>";
+    return f"<!doctype html><meta charset=utf-8><title>Volyme</title><body style=\"font:16px -apple-system,system-ui,sans-serif;padding:48px;background:#111;color:#eee\"><p>{xml_escape(said)}</p><p style=\"opacity:.6\">You can close this tab and go back to Volyme.</p>";
 }
 
 // Called every second or so while signing in: "" while still waiting, then "in", "refused" or "failed".
@@ -506,19 +506,19 @@ pub fn spotify_sign_in_wait(listener: i64, state: str) -> str uses Env, Fs(write
 {
     let knock = tcp_connect("127.0.0.1", SPOTIFY_PORT);
     if knock < 0 { sock_close(listener); return "failed"; }
-    sock_write(knock, "NOSON\n");
+    sock_write(knock, "VOLYME\n");
     for i in 0..32 {
         let c = tcp_accept(listener);
         if c < 0 { sock_close(knock); return "failed"; }
         let request = sock_read(c);
-        if request.starts_with("NOSON") { sock_close(c); sock_close(knock); return ""; }
+        if request.starts_with("VOLYME") { sock_close(c); sock_close(knock); return ""; }
         let code = sign_in_code(request, state);
         if code.len > 0 or sign_in_refused(request, state) {
-            var said = "Noson can't read your playlists. Try again from Settings.";
+            var said = "Volyme can't read your playlists. Try again from Settings.";
             var result = "refused";
             if code.len > 0 {
                 result = "failed";
-                if keep_spotify_code(code) { result = "in"; said = "Noson can now play your Spotify playlists."; }
+                if keep_spotify_code(code) { result = "in"; said = "Volyme can now play your Spotify playlists."; }
             }
             http_reply_html(c, 200, signed_in_page(said));
             sock_close(c); sock_close(knock); sock_close(listener);
@@ -556,16 +556,16 @@ pub fn spotify_sign_out() -> bool uses Env, Fs(write), Secret {
     return keychain_delete("SPOTIFY_REFRESH");
 }
 
-// After Spotify says "too many requests", Noson leaves it alone until the time it gave (Retry-After) has passed:
-// asking again sooner only makes the wait longer. Kept in a file, so every part of Noson keeps to it.
+// After Spotify says "too many requests", Volyme leaves it alone until the time it gave (Retry-After) has passed:
+// asking again sooner only makes the wait longer. Kept in a file, so every part of Volyme keeps to it.
 fn spotify_rest_file() -> str uses Env, Alloc { return f"{cache_dir()}/spotify-rest.txt"; }
 
-// Minutes Noson should still leave Spotify alone; 0 when it may ask.
+// Minutes Volyme should still leave Spotify alone; 0 when it may ask.
 fn spotify_rest_left() -> i64 uses Env, Fs(read), Clock {
     return rest_minutes(now_utc(), try_read_file(spotify_rest_file(), ""));
 }
 
-// Notes a "too many requests" answer, so Noson waits as long as Spotify asked.
+// Notes a "too many requests" answer, so Volyme waits as long as Spotify asked.
 fn spotify_rest(r: HttpResponse) uses Env, Fs, Clock {
     if r.status != 429 { return; }
     make_dir(cache_dir());
@@ -634,7 +634,7 @@ pub struct MadeList { added: i64, missing: i64, url: str, error: str, }
 pub fn spotify_liked(title: str, artist: str) -> SpotifyLike { return SpotifyLike { id: "", liked: false, error: "", }; }
 
 // Puts a song (by its Spotify id, from spotify_liked) in the signed-in person's Liked Songs, or takes it out.
-// "" once done, else "signin" (not signed in), "again" (signed in before Noson could like songs) or what Spotify said.
+// "" once done, else "signin" (not signed in), "again" (signed in before Volyme could like songs) or what Spotify said.
 pub fn set_spotify_like(id: str, liked: bool) -> str uses Secret, Net("accounts.spotify.com", "api.spotify.com") timeout 10
   requires id.len > 0 and not id.contains("/")
 {
@@ -649,7 +649,7 @@ pub fn set_spotify_like(id: str, liked: bool) -> str uses Secret, Net("accounts.
 }
 
 // Saves songs (a JSON list of {title, artist}) as a new private playlist on the signed-in person's Spotify, each
-// found by title and artist. error is "signin" (not signed in), "again" (signed in before Noson could make
+// found by title and artist. error is "signin" (not signed in), "again" (signed in before Volyme could make
 // playlists), "none" (none of them found) or what Spotify said.
 pub fn save_to_spotify(name: str, songs: str) -> MadeList uses Secret, Net("accounts.spotify.com", "api.spotify.com") timeout 10
   requires name.trim().len > 0
@@ -674,7 +674,7 @@ pub fn save_to_spotify(name: str, songs: str) -> MadeList uses Secret, Net("acco
     }
     if ids.len == 0 { return MadeList { added: 0, missing: n, url: "", error: "none", }; }
     let json = list_of([bearer, "Content-Type: application/json"]);
-    let made = http_request("POST", "https://api.spotify.com/v1/me/playlists", json, new_list_body(name.trim(), "Made in Noson"));
+    let made = http_request("POST", "https://api.spotify.com/v1/me/playlists", json, new_list_body(name.trim(), "Made in Volyme"));
     let id = json_str(made.body, "id", "");
     if not made.ok or id.len == 0 { return MadeList { added: 0, missing: n, url: "", error: f"spotify {made.status}", }; }
     let added = http_request("POST", f"https://api.spotify.com/v1/playlists/{id}/items", json, add_items_body(ids));
@@ -795,7 +795,7 @@ fn mac_player() -> MacPlayer uses Env, Fs, Proc, Clock, Secret, Net("accounts.sp
     let me = spotify_user();
     if me.token.len == 0 { return no_player("Sign in to Spotify in Settings first"); }
     if not has_scope(me.scope, "user-modify-playback-state") or not has_scope(me.scope, "user-read-playback-state") {
-        return no_player("Sign in to Spotify again in Settings, so Noson can play on this Mac");
+        return no_player("Sign in to Spotify again in Settings, so Volyme can play on this Mac");
     }
     let name = trim(run("/usr/sbin/scutil --get ComputerName"));
     if trim(run("/usr/bin/pgrep -x Spotify")).len == 0 {
@@ -1065,16 +1065,16 @@ pub fn art(url: str) -> str uses Alloc
 }
 
 // --- what this app keeps on this computer ---
-//   ~/.config/noson: songs.csv (saved songs) with covers/ and song-notes/ (their art and notes), heard.csv (everything played), model.txt (the chosen model),
+//   ~/.config/volyme: songs.csv (saved songs) with covers/ and song-notes/ (their art and notes), heard.csv (everything played), model.txt (the chosen model),
 //   speaker.txt (the speaker found last time, tried first)
-//   ~/.cache/noson: notes/ and pictures/, one file per track or artist, made again when cleared
+//   ~/.cache/volyme: notes/ and pictures/, one file per track or artist, made again when cleared
 // (on Windows under %USERPROFILE%). Keys are in the system's keychain, not in a file.
 
 fn home() -> str uses Env, Alloc {
     return env("HOME", env("USERPROFILE", "."));
 }
-fn config_dir() -> str uses Env, Alloc { return f"{home()}/.config/noson"; }
-fn cache_dir() -> str uses Env, Alloc { return f"{home()}/.cache/noson"; }
+fn config_dir() -> str uses Env, Alloc { return f"{home()}/.config/volyme"; }
+fn cache_dir() -> str uses Env, Alloc { return f"{home()}/.cache/volyme"; }
 fn songs_file() -> str uses Env, Alloc { return f"{config_dir()}/songs.csv"; }
 fn disliked_file() -> str uses Env, Alloc { return f"{config_dir()}/disliked.csv"; }
 fn moments_file() -> str uses Env, Alloc { return f"{config_dir()}/moments.csv"; }
@@ -1369,7 +1369,7 @@ pub fn week_note_start(again: bool) -> NotesStart uses Env, Fs, Secret, Model, C
     return NotesStart { stream: chat_stream(chat_add(chat, "user", week_prompt(w))), cached: "", error: "", by: written_by(s, false), };
 }
 
-// --- ask your house: a request in your own words, done with Noson's own actions ---
+// --- ask your house: a request in your own words, done with Volyme's own actions ---
 
 fn weekday_name(day: str) -> str uses Alloc
   example weekday_name("2026-12-13") == "Sunday"
@@ -1423,7 +1423,7 @@ pub fn ask_start(request: str, house: str, favourites: str, rooms: str, at: str)
     return NotesStart { stream: chat_stream(chat_add(chat, "user", prompt)), cached: "", error: "", by: written_by(s, false), };
 }
 
-// The steps in the model's answer that Noson knows how to do.
+// The steps in the model's answer that Volyme knows how to do.
 pub fn read_plan(answer: str) -> Plan uses Alloc { return ask_plan(answer); }
 
 // --- the DJ: a line between songs on how the next follows the last ---
@@ -1780,7 +1780,7 @@ pub fn radio_songs(answer: str, station: str) -> List[PlaylistSong] uses Env, Fs
 
 pub struct TopTracks { songs: List[PlaylistSong], error: str, }
 
-// Your most played tracks on Spotify over the last few months (up to 30); error "signin" or "again" when Noson
+// Your most played tracks on Spotify over the last few months (up to 30); error "signin" or "again" when Volyme
 // cannot read them (not signed in, or signed in before it asked to).
 pub fn spotify_top_tracks() -> TopTracks uses Env, Fs, Clock, Secret, Net("accounts.spotify.com", "api.spotify.com") timeout 10 {
     if spotify_rest_left() > 0 { return TopTracks { songs: list(PlaylistSong), error: "busy", }; }
@@ -1982,7 +1982,7 @@ pub fn set_music_service(choice: str) -> str uses Env, Fs {
     return s;
 }
 
-// Whether songs heard are placed on the mood map in the background, while Noson runs (off unless turned on).
+// Whether songs heard are placed on the mood map in the background, while Volyme runs (off unless turned on).
 // A setting kept as "on" or "off" in a file of its own
 fn switch_on(file: str) -> bool uses Fs(read) { return try_read_file(file, "").trim() == "on"; }
 fn set_switch(file: str, on: bool) -> bool uses Env, Fs {
@@ -2062,7 +2062,7 @@ pub struct Update { current: str, latest: str, newer: bool, error: str, }
 
 // The latest release on GitHub, and whether it is newer than this build.
 pub fn check_update() -> Update uses Net("api.github.com") timeout 10 {
-    let ua = list_of([f"User-Agent: noson/{version()} (https://github.com/helloodokai/noson)", "Accept: application/vnd.github+json"]);
+    let ua = list_of([f"User-Agent: volyme/{version()} (https://github.com/helloodokai/volyme)", "Accept: application/vnd.github+json"]);
     let r = http_request("GET", releases_url(), ua, "");
     let tag = release_tag(r.body);
     if not r.ok or tag == "" { return Update { current: version(), latest: "", newer: false, error: "Could not reach GitHub", }; }
@@ -2075,7 +2075,7 @@ pub struct UpdateNews { latest: str, tell: bool, }
 
 // Asks GitHub at most once an hour by itself (versions can come out several times a day); otherwise answers from
 // what it heard last. tell is true when there is a newer version you have not skipped. The first time it hears of
-// a version it also says so to the system's notifications, once, as Noson with its own icon.
+// a version it also says so to the system's notifications, once, as Volyme with its own icon.
 pub fn update_news() -> UpdateNews uses Env, Fs, Clock, Notify, Net("api.github.com") timeout 10 {
     var m = update_memory(try_read_file(update_file(), ""));
     let now = now_utc();
@@ -2091,7 +2091,7 @@ pub fn update_news() -> UpdateNews uses Env, Fs, Clock, Notify, Net("api.github.
     if new_to_us { m.told = m.latest; }
     make_dir(config_dir());
     write_file(update_file(), update_memory_text(m));      // remembered first: the first notice waits while macOS asks
-    if new_to_us { notify("Noson", f"Version {m.latest} is out. Open Noson to update."); }
+    if new_to_us { notify("Volyme", f"Version {m.latest} is out. Open Volyme to update."); }
     return UpdateNews { latest: m.latest, tell: tell, };
 }
 
@@ -2105,7 +2105,7 @@ pub fn skip_update(tag: str) -> bool uses Env, Fs {
 }
 
 // Runs the install line in the background, as its own process: it fetches the latest release and puts it in
-// place of this one, keeping everything saved. On a Mac it quits Noson and opens the new one.
+// place of this one, keeping everything saved. On a Mac it quits Volyme and opens the new one.
 pub fn install_update() -> bool uses Env, Proc {
     if env("OS", "") == "Windows_NT" { return false; }
     let line = f"curl -fsSL {installer_url()} | sh";
@@ -2153,7 +2153,7 @@ fn dir_bytes(dir: str) -> i64 uses Fs(read), Alloc {
     return n;
 }
 
-// A cover Noson can find again; the picture the speaker showed when a song was saved can't be, so it stays.
+// A cover Volyme can find again; the picture the speaker showed when a song was saved can't be, so it stays.
 fn is_fetched_cover(name: str) -> bool
   example is_fetched_cover("go-psb.txt")
   example is_fetched_cover("go-psb.thumb.txt")
@@ -2162,7 +2162,7 @@ fn is_fetched_cover(name: str) -> bool
     return not name.ends_with(".speaker.txt");
 }
 
-// Opens one of Noson's folders in Finder, Explorer or the file manager: "data" (saved songs, history, settings)
+// Opens one of Volyme's folders in Finder, Explorer or the file manager: "data" (saved songs, history, settings)
 // or "cache" (notes and pictures it can fetch again).
 pub fn show_folder(which: str) -> bool uses Env, Fs(write), Proc
   requires which == "data" or which == "cache"
@@ -2246,7 +2246,7 @@ fn fetch_itunes(url: str) -> i64
 }
 fn fetch_wiki(url: str) -> i64 uses Net("en.wikipedia.org", "upload.wikimedia.org", "thumb.wikimedia.org"), Alloc timeout 15 {
     if not one_of(web_host(url), wiki_hosts()) { return 0; }
-    return http_start("GET", url, list_of(["User-Agent: noson/1.0 (https://github.com/helloodokai/noson)"]), "");
+    return http_start("GET", url, list_of(["User-Agent: volyme/1.0 (https://github.com/helloodokai/volyme)"]), "");
 }
 // Spotify: a fresh token for the signed-in person (0 if not signed in), then requests made with it.
 fn fetch_spotify_token() -> i64 uses Secret, Net("accounts.spotify.com"), Alloc timeout 10 {
@@ -2264,7 +2264,7 @@ fn fetch_spotify(url: str, token: str) -> i64 uses Net("api.spotify.com"), Alloc
 }
 
 fn fetch_musicbrainz(title: str, artist: str) -> i64 uses Net("musicbrainz.org"), Alloc timeout 12 {
-    let agent = list_of([f"User-Agent: Noson/{version()} ( https://helloodokai.github.io/noson/ )", "Accept: application/json"]);
+    let agent = list_of([f"User-Agent: Volyme/{version()} ( https://helloodokai.github.io/volyme/ )", "Accept: application/json"]);
     return http_start("GET", mb_search_url(title, artist), agent, "");
 }
 
@@ -2314,7 +2314,7 @@ fn start_lookup(call: i64, name: str, args: str) -> Next uses Env, Fs, Ui, Net, 
     return wait_for(job, l);
 }
 
-// "busy" when Spotify said too many requests (and Noson now waits a minute or more), else "failed".
+// "busy" when Spotify said too many requests (and Volyme now waits a minute or more), else "failed".
 fn liked_failed(code: i64) -> str uses Env, Fs, Clock, Alloc {
     if code != 429 { return "failed"; }
     make_dir(cache_dir());

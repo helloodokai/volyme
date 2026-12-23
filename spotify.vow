@@ -75,7 +75,7 @@ pub fn spotify_meta(id: str, title: str, artist: str) -> str uses Alloc
 
 pub const SPOTIFY_PORT: i64 = 8899;
 
-// Read playlists, make private ones from Noson's, and see, add and remove songs in Liked Songs.
+// Read playlists, make private ones from Volyme's, and see, add and remove songs in Liked Songs.
 pub fn spotify_scopes() -> str { return "playlist-read-private playlist-read-collaborative playlist-modify-private user-library-read user-library-modify user-top-read user-read-playback-state user-modify-playback-state"; }
 
 // Where Spotify sends the browser back after sign-in; the person adds this to their app at developer.spotify.com.
@@ -85,7 +85,7 @@ pub fn spotify_redirect() -> str uses Alloc
     return f"http://127.0.0.1:{SPOTIFY_PORT}/callback";
 }
 
-// The page that asks the person to let Noson read their playlists.
+// The page that asks the person to let Volyme read their playlists.
 pub fn spotify_sign_in_url(client_id: str, state: str) -> str uses Alloc
   example spotify_sign_in_url("abc", "s1").starts_with("https://accounts.spotify.com/authorize?response_type=code&client_id=abc&")
   example spotify_sign_in_url("abc", "s1").contains("redirect_uri=http%3A%2F%2F127.0.0.1%3A8899%2Fcallback")
@@ -95,7 +95,7 @@ pub fn spotify_sign_in_url(client_id: str, state: str) -> str uses Alloc
     return f"https://accounts.spotify.com/authorize?response_type=code&client_id={url_encode(client_id)}&scope={scopes}&redirect_uri={url_encode(spotify_redirect())}&state={url_encode(state)}";
 }
 
-// The code in the browser's request back to Noson, if it is the answer to this sign-in; "" otherwise (a different
+// The code in the browser's request back to Volyme, if it is the answer to this sign-in; "" otherwise (a different
 // sign-in, a refusal, or the browser asking for something else, like its icon).
 pub fn sign_in_code(request: str, state: str) -> str uses Alloc
   example sign_in_code("GET /callback?code=xyz&state=s1 HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n", "s1") == "xyz"
@@ -196,7 +196,7 @@ pub fn says_liked(answer: str) -> bool uses Alloc
 }
 
 // A song and Liked Songs: its Spotify id ("" if Spotify doesn't have it), whether it is in, and why not known:
-// error "signin" (not signed in), "again" (signed in before Noson could see Liked Songs) or "failed" (Spotify
+// error "signin" (not signed in), "again" (signed in before Volyme could see Liked Songs) or "failed" (Spotify
 // didn't answer; asked again next time), else "".
 pub struct SpotifyLike { id: str, liked: bool, error: str, }
 
@@ -210,7 +210,7 @@ pub fn liked_json(id: str, liked: bool, error: str) -> str uses Alloc
 
 // The body that makes a private playlist.
 pub fn new_list_body(name: str, about: str) -> str uses Alloc
-  example new_list_body("Run \"fast\"", "By Noson") == "{\"name\": \"Run \\\"fast\\\"\", \"description\": \"By Noson\", \"public\": false}"
+  example new_list_body("Run \"fast\"", "By Volyme") == "{\"name\": \"Run \\\"fast\\\"\", \"description\": \"By Volyme\", \"public\": false}"
 {
     return f"{{\"name\": {json_quote(name)}, \"description\": {json_quote(about)}, \"public\": false}}";
 }
@@ -283,10 +283,10 @@ pub fn spotify_trouble(status: i64, minutes: i64) -> str uses Alloc
   example spotify_trouble(503, 0).contains("503")
 {
     if status == 429 {
-        if minutes <= 1 { return "Spotify asked Noson to slow down; try again in about a minute"; }
-        return f"Spotify asked Noson to slow down; try again in about {minutes} minutes";
+        if minutes <= 1 { return "Spotify asked Volyme to slow down; try again in about a minute"; }
+        return f"Spotify asked Volyme to slow down; try again in about {minutes} minutes";
     }
-    if status == 401 or status == 403 { return f"Spotify refused Noson ({status}); check your app in Spotify's developer dashboard"; }
+    if status == 401 or status == 403 { return f"Spotify refused Volyme ({status}); check your app in Spotify's developer dashboard"; }
     if status >= 500 { return f"Spotify is having trouble ({status}); try again soon"; }
     if status == 0 { return "Couldn't reach Spotify"; }
     return f"Spotify said no ({status})";

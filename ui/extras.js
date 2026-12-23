@@ -64,7 +64,7 @@ async function renderStats() {
   const s = await vow.listening_stats().catch(() => null);
   const body = $("stats-body");
   body.replaceChildren();
-  if (!s || !s.plays) { $("stats-count").textContent = ""; body.append(el("p", "say", "Noson keeps count as songs play. Come back after some listening.")); return; }
+  if (!s || !s.plays) { $("stats-count").textContent = ""; body.append(el("p", "say", "Volyme keeps count as songs play. Come back after some listening.")); return; }
   $("stats-count").textContent = `${s.plays} plays · ${s.songs} songs · ${s.artists} artists`;
   const day = d => new Date(`${d}T12:00:00Z`).toLocaleDateString(undefined, { weekday: "short", day: "numeric" });
   const hour = h => `${String(h).padStart(2, "0")}:00`;
@@ -154,7 +154,7 @@ function tasteBlock(text) {
   wrap.append(el("h3", "", "Your taste"));
   const box = el("textarea", "taste-text");
   box.setAttribute("aria-label", "Your taste, in your own words");
-  box.placeholder = "What you like, in a few lines. Noson can write it from your listening.";
+  box.placeholder = "What you like, in a few lines. Volyme can write it from your listening.";
   box.value = text;
   box.dataset.vowNodrag = "";
   const said = el("span", "taste-said", "");
@@ -218,8 +218,8 @@ async function showSpotifyKey() {
   $("spotify-sign-in").hidden = a !== "out" && a !== "again" && a !== "more";
   $("spotify-sign-in").textContent = signIn ? "Stop waiting" : a === "again" || a === "more" ? "Sign in again" : "Sign in to Spotify";
   $("spotify-sign-out").hidden = !signed;
-  if (a === "again" && !signIn) $("spotify-said").textContent = "Sign in again so Noson can use your Liked Songs.";
-  else if (a === "more" && !signIn) $("spotify-said").textContent = "Sign in again so the radio can use your most played songs and Noson can play on this Mac.";
+  if (a === "again" && !signIn) $("spotify-said").textContent = "Sign in again so Volyme can use your Liked Songs.";
+  else if (a === "more" && !signIn) $("spotify-said").textContent = "Sign in again so the radio can use your most played songs and Volyme can play on this Mac.";
   else if (a === "in") $("spotify-said").textContent = "Your playlists are under Favourites, and the heart beside a song adds it to Liked Songs.";
   else if (signIn) $("spotify-said").textContent = "Waiting for Spotify in your browser…";
   spotifyLikes.clear();
@@ -233,7 +233,7 @@ function stopSignIn(said) {
   showSpotifyKey();
 }
 
-// Signing in happens in the browser; Noson listens on this computer for Spotify to send it back.
+// Signing in happens in the browser; Volyme listens on this computer for Spotify to send it back.
 $("spotify-sign-in").onclick = async () => {
   if (signIn) { stopSignIn(""); return; }
   const s = await vow.spotify_sign_in().catch(() => ({ error: "failed" }));
@@ -340,5 +340,5 @@ async function saveSongs(button, name, songs) {
   setTimeout(() => { button.textContent = label; button.disabled = false; }, 6000);
 }
 const today = () => new Date().toLocaleDateString(undefined, { day: "numeric", month: "short" });
-$("playlist-save").onclick = () => saveSongs($("playlist-save"), list.track ? `More like ${list.track.title}` : `Noson playlist, ${today()}`, list.songs);
+$("playlist-save").onclick = () => saveSongs($("playlist-save"), list.track ? `More like ${list.track.title}` : `Volyme playlist, ${today()}`, list.songs);
 $("mm-save").onclick = () => saveSongs($("mm-save"), `Mood map picks, ${today()}`, mm.picks);

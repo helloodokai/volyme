@@ -1,5 +1,5 @@
 /* Ask your house: say what you want in your own words ("something mellow in the kitchen", "turn the den down and
-   play what I liked last Sunday"). The model answers with a plan; Vow keeps only the steps Noson knows (read_plan),
+   play what I liked last Sunday"). The model answers with a plan; Vow keeps only the steps Volyme knows (read_plan),
    and they are done here with the same calls the buttons make. Nothing else can happen. */
 
 let askStream = 0;
@@ -83,7 +83,7 @@ async function doStep(s) {
       return p.error ? p.error : p.missing ? `${p.queued} playing, ${p.missing} not found` : true;
     }
   }
-  return "Not something Noson can do";
+  return "Not something Volyme can do";
 }
 
 function stepWords(s) {

@@ -1,13 +1,13 @@
-// Noson's own version, and whether a release on GitHub is newer. Pure.
+// Volyme's own version, and whether a release on GitHub is newer. Pure.
 
 // The version of this build; the release workflow checks that the tag matches it.
-pub fn version() -> str uses Alloc { return "1.26.0"; }
+pub fn version() -> str uses Alloc { return "1.27.0"; }
 
 // GitHub's record of the latest release.
-pub fn releases_url() -> str uses Alloc { return "https://api.github.com/repos/helloodokai/noson/releases/latest"; }
+pub fn releases_url() -> str uses Alloc { return "https://api.github.com/repos/helloodokai/volyme/releases/latest"; }
 
 // The installer, which also updates.
-pub fn installer_url() -> str uses Alloc { return "https://raw.githubusercontent.com/helloodokai/noson/main/install.sh"; }
+pub fn installer_url() -> str uses Alloc { return "https://raw.githubusercontent.com/helloodokai/volyme/main/install.sh"; }
 
 // One part of a version, as a number; anything that is not a number counts as 0.
 fn part(parts: List[str], i: i64) -> i64
@@ -52,7 +52,7 @@ pub fn is_newer(current: str, latest: str) -> bool uses Alloc
 
 // The tag of the latest release, from GitHub's answer; "" when there is none.
 pub fn release_tag(answer: str) -> str uses Alloc
-  example release_tag("{\"tag_name\": \"v1.2.0\", \"name\": \"Noson v1.2.0\"}") == "v1.2.0"
+  example release_tag("{\"tag_name\": \"v1.2.0\", \"name\": \"Volyme v1.2.0\"}") == "v1.2.0"
   example release_tag("{\"message\": \"Not Found\"}") == ""
   example release_tag("") == ""
 {
@@ -62,7 +62,7 @@ pub fn release_tag(answer: str) -> str uses Alloc
 // --- checking by itself, once an hour ---
 
 // What the app remembers about updates, one line: "2026-12-15 09|1.6.0||1.6.0".
-// What Noson last heard about versions: the hour it last asked GitHub ("2026-12-16 09"), the latest version,
+// What Volyme last heard about versions: the hour it last asked GitHub ("2026-12-16 09"), the latest version,
 // the one you skipped, and the one it last told the system's notifications about.
 pub struct UpdateMemory { day: str, latest: str, skipped: str, told: str, }
 

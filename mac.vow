@@ -1,7 +1,7 @@
 // This Mac as a room beside the Sonos ones: whatever its Now Playing shows, from any app, and the Mac's own volume.
 // Pure: main.vow runs the script here and keeps its answer. macOS lets its own osascript read and steer Now Playing,
 // with nothing to allow. Spotify and Apple Music are spoken to directly only for what Now Playing leaves out (shuffle
-// and repeat) or when Noson itself holds Now Playing, as it does while a Sonos room plays; macOS then asks once.
+// and repeat) or when Volyme itself holds Now Playing, as it does while a Sonos room plays; macOS then asks once.
 
 import "upnp";
 import "house";
@@ -72,7 +72,7 @@ pub fn mac_fresh(answer: str, now: i64) -> bool
     return at > 0 and now - at <= 10;
 }
 
-// The name a service goes by in Noson.
+// The name a service goes by in Volyme.
 fn service_name(app: str, name: str) -> str uses Alloc
   example service_name("com.apple.Music", "Music") == "Apple Music"
   example service_name("com.apple.Safari", "Safari") == "Safari"

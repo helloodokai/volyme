@@ -131,7 +131,7 @@ function isProgramme(x) {
   return (x.title || "").trim() === station || (x.artist || "").trim() === station || !(x.artist || "").trim();
 }
 
-// a cover tile for a song, filled once its picture is ready; a radio show gets the faint Noson speaker instead
+// a cover tile for a song, filled once its picture is ready; a radio show gets the faint Volyme speaker instead
 function thumb(x, cls = "thumb") {
   const box = el("i", cls);
   if (isProgramme(x)) { box.classList.add("programme"); box.title = "The station, between songs"; return box; }
