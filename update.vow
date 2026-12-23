@@ -1,7 +1,7 @@
 // Volyme's own version, and whether a release on GitHub is newer. Pure.
 
 // The version of this build; the release workflow checks that the tag matches it.
-pub fn version() -> str uses Alloc { return "1.28.1"; }
+pub fn version() -> str uses Alloc { return "1.28.2"; }
 
 // GitHub's record of the latest release.
 pub fn releases_url() -> str uses Alloc { return "https://api.github.com/repos/helloodokai/volyme/releases/latest"; }
