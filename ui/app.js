@@ -1111,11 +1111,12 @@ async function tryHost(host) {
   } catch (_) { return null; }
 }
 
-// With only this Mac to show, coming back to the window looks for Sonos again (you may have come home), quietly
-// and not more than every ten minutes.
+// With only this Mac to show, look for Sonos again, quietly: soon after starting (the first search finds nothing
+// while macOS is still asking to allow the local network), and on coming back to the window (you may have come
+// home), not more than every ten minutes.
 let lookedAt = 0;
-addEventListener("focus", async () => {
-  if (speaker !== "mac" || Date.now() - lookedAt < 600000) return;
+async function lookAgain() {
+  if (speaker !== "mac") return;
   lookedAt = Date.now();
   const host = await vow.discover().catch(() => "");
   if (!host || speaker !== "mac" || !await tryHost(host)) return;
@@ -1123,7 +1124,8 @@ addEventListener("focus", async () => {
   remember(host);
   refresh();
   vow.favorites(host).then(f => { favorites = f; render(); }).catch(() => {});
-});
+}
+addEventListener("focus", () => { if (Date.now() - lookedAt > 600000) lookAgain(); });
 
 async function connect() {
   $("stage").hidden = true;
@@ -1141,6 +1143,7 @@ async function connect() {
     host = "mac";
     h = await vow.has_mac().catch(() => false) ? await tryHost(host) : null;
     lookedAt = Date.now();
+    for (const s of [10, 30, 60]) setTimeout(lookAgain, s * 1000);
   }
   if (!h) {
     $("splash").classList.add("idle");

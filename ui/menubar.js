@@ -218,14 +218,36 @@ async function refresh() {
   draw();
 }
 
+const onSonos = () => Boolean(speaker) && speaker !== "mac";
+function remembered() { try { return localStorage.getItem("speaker") || ""; } catch (_) { return ""; } }
+
+// Until there is a Sonos speaker, keep looking: take the one the window has found, else search, at most once a
+// minute. The first search can come up empty only because macOS was still asking to allow the local network.
+let lookedAt = 0;
+async function findSonos() {
+  let host = remembered();
+  if (!host && Date.now() - lookedAt > 60000) {
+    lookedAt = Date.now();
+    host = await vow.discover().catch(() => "");
+  }
+  if (host) speaker = host;
+}
+
+async function tick() {
+  if (document.hidden) return;
+  if (speaker) refresh();
+  if (onSonos()) return;
+  await findSonos();
+  if (onSonos()) refresh();
+}
+
 async function connect() {
-  try { speaker = localStorage.getItem("speaker") || ""; } catch (_) {}   // the window may have found one already
-  if (!speaker) speaker = await vow.discover().catch(() => "");
+  await findSonos();
   if (!speaker && await vow.has_mac().catch(() => false)) speaker = "mac";
-  if (!speaker) { $("groups").replaceChildren(el("p", "note", "No speakers found on this network")); return; }
-  refresh();
-  setInterval(() => { if (!document.hidden) refresh(); }, 3000);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });   // fresh as it opens
+  if (speaker) refresh();
+  else $("groups").replaceChildren(el("p", "note", "No speakers found on this network"));
+  setInterval(tick, 3000);
+  document.addEventListener("visibilitychange", tick);   // fresh as it opens
 }
 
 $("mute-all").innerHTML = MUTE_ICON;
