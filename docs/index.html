@@ -3,17 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Volyme: every room, one little app</title>
-<meta name="description" content="A small, fast controller for your Sonos speakers, with a model of your choice built in: the story of every song, a mood map, playlists, and a house you can just ask. For macOS and Linux. An Odokai app, written in Vow.">
+<title>Volyme: every room, and light that moves with the music</title>
+<meta name="description" content="A small, fast controller for your Sonos speakers. A model of your choice lights a show for every song, shapes the evening and tells you what you're hearing. An Odokai app, written in Vow.">
 <link rel="icon" href="favicon.png">
 <meta property="og:title" content="Volyme">
-<meta property="og:description" content="Every room, one little app. A small, fast controller for your Sonos speakers.">
-<meta property="og:image" content="https://helloodokai.github.io/volyme/img/desk.jpg">
-<meta name="theme-color" content="#0b0b0c">
+<meta property="og:description" content="Every room, one little app, and light that moves with the music.">
+<meta property="og:image" content="https://helloodokai.github.io/volyme/img/show-poster.jpg">
+<meta name="theme-color" content="#0b0a12">
 <style>
+/* The page takes its colours from the song in each part of it, as the app does; lime stays Volyme's own. */
+@property --accent { syntax: "<color>"; inherits: true; initial-value: #f3b4ff; }
+@property --glow { syntax: "<color>"; inherits: true; initial-value: #a03cc8; }
 :root {
-  --bg: #0b0b0c; --ink: #f5f3ef; --dim: #9b968e; --line: rgba(255,255,255,.1);
-  --cream: #F2ECE1; --black: #151515; --lime: #9EDB2E; --green: #1f7a14;
+  --bg: #0b0a12; --ink: #f6f3f8; --dim: #a49fae; --line: rgba(255,255,255,.1);
+  --black: #151515; --lime: #9EDB2E; transition: --accent 1.2s, --glow 1.2s;
   --ease: cubic-bezier(.2,.7,.1,1);
 }
 * { box-sizing: border-box; }
@@ -24,7 +27,7 @@ a { color: inherit; }
 img { display: block; max-width: 100%; height: auto; }
 .wrap { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
 h1, h2, h3 { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif; margin: 0; letter-spacing: -.035em; line-height: 1.02; }
-.eyebrow { font-size: 14px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--lime); margin-bottom: 18px; }
+.eyebrow { font-size: 14px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); margin-bottom: 18px; }
 .big { font-size: clamp(44px, 7.4vw, 104px); font-weight: 700; }
 .mid { font-size: clamp(34px, 4.8vw, 64px); font-weight: 700; }
 .lede { font-size: clamp(19px, 1.9vw, 24px); line-height: 1.45; color: var(--dim); max-width: 660px; }
@@ -32,7 +35,7 @@ h1, h2, h3 { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "
 
 /* ---------- nav ---------- */
 nav { position: fixed; inset: 0 0 auto; z-index: 50; backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px);
-      background: rgba(11,11,12,.72); border-bottom: 1px solid var(--line); }
+      background: rgba(11,10,18,.72); border-bottom: 1px solid var(--line); }
 nav .wrap { height: 52px; display: flex; align-items: center; gap: 26px; font-size: 14px; }
 nav .brand { display: flex; align-items: center; gap: 9px; font-weight: 650; text-decoration: none; margin-right: auto; font-size: 16px; }
 nav .brand img { width: 26px; }
@@ -40,35 +43,48 @@ nav a { text-decoration: none; color: #d8d4cd; } nav a:hover { color: #fff; }
 nav .get { background: var(--lime); color: #000; padding: 6px 14px; border-radius: 980px; font-weight: 600; }
 
 /* ---------- hero ---------- */
-.hero { position: relative; padding: 150px 0 0; text-align: center; overflow: hidden; }
-.hero::before { content: ""; position: absolute; inset: -20% -10% auto; height: 900px; pointer-events: none;
-  background: radial-gradient(50% 50% at 50% 40%, rgba(158,219,46,.2), transparent 70%); }
-.hero .icon { width: 120px; margin: 0 auto 30px; filter: drop-shadow(0 20px 40px rgba(0,0,0,.5)); }
-.hero h1 { font-size: clamp(54px, 9.6vw, 140px); font-weight: 800; }
-.hero h1 span { color: var(--lime); }
-.hero .lede { margin: 26px auto 38px; }
+.hero { position: relative; padding: 112px 0 0; text-align: center; overflow: hidden; }
+.aura { position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .34;
+  background: radial-gradient(55% 45% at 50% 0%, var(--glow), transparent 72%), radial-gradient(40% 40% at 100% 90%, var(--glow), transparent 75%); }
+.hero h1 { font-size: clamp(50px, 7vw, 104px); font-weight: 800; }
+.hero h1 span { color: var(--accent); }
+.hero .lede { margin: 20px auto 26px; }
 .cmd { display: inline-flex; align-items: center; gap: 12px; max-width: 100%; background: rgba(255,255,255,.07); border: 1px solid var(--line);
        border-radius: 16px; padding: 8px 8px 8px 20px; font: 14px/1.4 ui-monospace, "SF Mono", Menlo, monospace; text-align: left; backdrop-filter: blur(10px); }
 .cmd code { overflow-x: auto; white-space: nowrap; padding: 7px 0; scrollbar-width: none; }
-.cmd code::before { content: "$ "; color: var(--lime); }
+.cmd code::before { content: "$ "; color: var(--accent); }
 .cmd button { flex: none; font: 600 14px -apple-system, sans-serif; border: 0; border-radius: 10px; padding: 10px 18px; background: var(--ink); color: var(--black); cursor: pointer; }
 .cmd button:hover { background: #fff; }
 .dmg { display: inline-block; background: var(--lime); color: #000; font-size: 19px; font-weight: 600; text-decoration: none; padding: 15px 32px; border-radius: 980px; }
 .dmg:hover { background: #b0ea48; }
 .or { font-size: 14px; color: var(--dim); margin: 22px 0 14px; }
 .small { font-size: 14px; color: var(--dim); margin-top: 16px; }
-.stage { perspective: 1600px; margin: 70px auto 0; max-width: 1100px; padding: 0 24px; position: relative; z-index: 2; }
+.stage { perspective: 1600px; margin: 40px auto 0; max-width: 1100px; padding: 0 24px; position: relative; z-index: 2; }
 .tilt { transform-origin: 50% 0; transform: rotateX(var(--rx, 22deg)) scale(var(--s, .86)); will-change: transform; border-radius: 18px; overflow: hidden;
         box-shadow: 0 60px 120px -30px rgba(0,0,0,.9), 0 0 0 1px rgba(255,255,255,.08); }
-.floaters { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
-.floaters img { position: absolute; width: clamp(90px, 10vw, 150px); border-radius: 12px; box-shadow: 0 30px 60px -20px rgba(0,0,0,.8); will-change: transform; }
+.tilt video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; background: #0b0a12; }
+.sound { position: absolute; right: 44px; bottom: 20px; z-index: 3; display: flex; align-items: center; gap: 9px; border: 1px solid rgba(255,255,255,.22); border-radius: 980px; padding: 11px 18px;
+         font: 600 15px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #fff; background: rgba(10,8,24,.62); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); cursor: pointer; }
+.sound:hover { background: rgba(40,34,70,.8); }
+.sound svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sound[aria-pressed="true"] .off, .sound[aria-pressed="false"] .waves { display: none; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+/* ---------- the show ---------- */
+.lights { padding: 40px 0 0; }
+.light-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 56px; }
+.light-grid figure { margin: 0; border-radius: 18px; overflow: hidden; box-shadow: 0 0 0 1px rgba(255,255,255,.08); }
+.light-grid img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; transition: transform 1.4s var(--ease); }
+.light-grid figure:hover img { transform: scale(1.03); }
+.facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px 48px; margin-top: 56px; }
+.facts h3 { font-size: 22px; margin-bottom: 8px; } .facts p { color: var(--dim); font-size: 16px; margin: 0; }
 
 /* ---------- words that light up ---------- */
 .statement { padding: 200px 0 160px; }
 .statement p { font-size: clamp(34px, 5.2vw, 72px); font-weight: 700; letter-spacing: -.03em; line-height: 1.12; margin: 0; max-width: 1050px; }
 .statement .w { color: rgba(245,243,239,.16); transition: color .25s; }
 .statement .w.on { color: var(--ink); }
-.statement .w.hot.on { color: var(--lime); }
+.statement .w.hot.on { color: var(--accent); }
 
 /* ---------- sticky story ---------- */
 .story { position: relative; height: calc(var(--steps) * 100vh); }
@@ -81,49 +97,43 @@ nav .get { background: var(--lime); color: #000; padding: 6px 14px; border-radiu
 .step p { color: var(--dim); font-size: 19px; margin: 0; }
 .dots { display: flex; gap: 8px; margin-top: 260px; }
 .dots i { width: 8px; height: 8px; border-radius: 4px; background: rgba(255,255,255,.2); transition: width .4s var(--ease), background .4s; }
-.dots i.on { width: 28px; background: var(--lime); }
-.mac { position: relative; border-radius: 16px; overflow: hidden; aspect-ratio: 16 / 10; background: #111;
+.dots i.on { width: 28px; background: var(--accent); }
+.mac { position: relative; container-type: inline-size; border-radius: 16px; overflow: hidden; aspect-ratio: 16 / 10; background: #111;
        box-shadow: 0 50px 100px -30px rgba(0,0,0,.9), 0 0 0 1px rgba(255,255,255,.1); }
-.mac::before { content: ""; position: absolute; z-index: 3; left: 16px; top: 15px; width: 12px; height: 12px; border-radius: 50%;
-               background: #ff5f57; box-shadow: 20px 0 #febc2e, 40px 0 #28c840; }
+.mac::before { content: ""; position: absolute; z-index: 3; left: 1.4cqw; top: 1.2cqw; width: .94cqw; height: .94cqw; border-radius: 50%;
+               background: #ff5f57; box-shadow: 1.5cqw 0 #febc2e, 3cqw 0 #28c840; }
 .mac img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transform: scale(1.03); transition: opacity .7s var(--ease), transform 1.2s var(--ease); }
 .mac img.on { opacity: 1; transform: none; }
 .mac img.zoom { transform-origin: 50% 88%; } .mac img.zoom.on { transform: scale(1.7); }
 
 /* ---------- parallax band ---------- */
-.band { position: relative; padding: 170px 0 150px; overflow: hidden; }
-.band .bg { position: absolute; inset: -18% -5%; background: center / cover no-repeat; will-change: transform; filter: blur(60px) saturate(1.4) brightness(.55); }
-.band .bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, var(--bg) 0%, rgba(11,11,12,.2) 30%, rgba(11,11,12,.55) 65%, var(--bg) 100%); }
+.band { position: relative; padding: 190px 0 170px; overflow: hidden;
+  -webkit-mask-image: linear-gradient(transparent, #000 170px, #000 calc(100% - 150px), transparent); mask-image: linear-gradient(transparent, #000 170px, #000 calc(100% - 150px), transparent); }
+.band .bg { position: absolute; inset: -18% -5%; background: center / cover no-repeat; will-change: transform; filter: blur(60px) saturate(1.4) brightness(.4); }
+
 .band .wrap { position: relative; }
 .duo { display: grid; grid-template-columns: 1fr 1.15fr; gap: 56px; align-items: center; max-width: 1280px; }
 .duo .big { font-size: clamp(44px, 6vw, 88px); }
-.film video { display: block; width: 100%; aspect-ratio: 1; border-radius: 22px; background: #111;
-  box-shadow: 0 60px 120px -30px rgba(0,0,0,.9), 0 0 0 1px rgba(255,255,255,.08); }
 .ai-grid { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px 48px; margin-top: 90px; max-width: 1280px; }
-.ai-grid h3 { font-size: 22px; margin-bottom: 8px; } .ai-grid p { color: rgba(255,255,255,.72); font-size: 16px; line-height: 1.5; margin: 0; }
+.ai-grid h3 { font-size: 22px; margin-bottom: 8px; } .band .lede, .band .small { color: rgba(255,255,255,.78); }
+.ai-grid p { color: rgba(255,255,255,.78); font-size: 16px; line-height: 1.5; margin: 0; }
 
 .chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 30px; }
 .chips span { border: 1px solid rgba(255,255,255,.22); border-radius: 980px; padding: 8px 16px; font-size: 15px; backdrop-filter: blur(10px); background: rgba(0,0,0,.25); }
 
 /* ---------- bento ---------- */
-.bento { display: grid; grid-template-columns: repeat(6, 1fr); gap: 18px; padding: 140px 0 0; }
-.tile { background: #151517; border: 1px solid var(--line); border-radius: 26px; padding: 32px; overflow: hidden; position: relative; }
+.bento { display: grid; grid-template-columns: repeat(6, 1fr); gap: 18px; padding: 100px 0 0; }
+.tile { background: rgba(255,255,255,.045); border: 1px solid var(--line); border-radius: 26px; padding: 32px; overflow: hidden; position: relative; }
 .tile h3 { font-size: 28px; font-weight: 700; margin-bottom: 10px; }
 .tile p { color: var(--dim); margin: 0; }
 .tile.w3 { grid-column: span 3; } .tile.w2 { grid-column: span 2; } .tile.w4 { grid-column: span 4; }
 .tile .shot { margin: 28px -32px -32px; }
 .tile .shot img { display: block; width: 100%; aspect-ratio: 16 / 7; object-fit: cover; object-position: top; }   /* the top of the screen, where the content is */
-.tile .num { font-size: clamp(56px, 6vw, 84px); font-weight: 800; letter-spacing: -.04em; line-height: 1; color: var(--lime); margin-bottom: 8px; }
-.tile.cream { --lime: var(--green); background: var(--cream); color: var(--black); } .tile.cream p { color: #6b645a; }
+.tile .num { font-size: clamp(56px, 6vw, 84px); font-weight: 800; letter-spacing: -.04em; line-height: 1; color: var(--accent); margin-bottom: 8px; }
+
 .tile.menubar img { border-radius: 14px; margin-top: 26px; }
 
 
-/* ---------- the model's screens ---------- */
-.gallery { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; margin-top: 100px; max-width: 1280px; }
-.gallery figure { margin: 0; }
-.gallery .mac img { opacity: 1; transform: none; }
-.gallery figcaption { margin-top: 16px; font-size: 15px; color: rgba(255,255,255,.72); }
-.gallery figcaption b { color: var(--ink); font-weight: 600; }
 
 /* ---------- the little things ---------- */
 .more { padding: 160px 0 0; }
@@ -138,7 +148,7 @@ nav .get { background: var(--lime); color: #000; padding: 6px 14px; border-radiu
 .split .mac img { opacity: 1; transform: none; }
 ul.ticks { list-style: none; padding: 0; margin: 30px 0 0; display: grid; gap: 14px; }
 ul.ticks li { padding-left: 30px; position: relative; color: #d8d4cd; }
-ul.ticks li::before { content: ""; position: absolute; left: 0; top: 7px; width: 14px; height: 8px; border: solid var(--lime); border-width: 0 0 2.5px 2.5px; transform: rotate(-45deg); }
+ul.ticks li::before { content: ""; position: absolute; left: 0; top: 7px; width: 14px; height: 8px; border: solid var(--accent); border-width: 0 0 2.5px 2.5px; transform: rotate(-45deg); }
 
 /* ---------- install ---------- */
 .install { text-align: center; padding: 200px 0 0; }
@@ -152,7 +162,7 @@ code.inline { font: 14px ui-monospace, Menlo, monospace; background: rgba(255,25
 /* ---------- made with ---------- */
 .made { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; padding: 160px 0 0; }
 .made .tile { padding: 40px; }
-.made .tile a.go { display: inline-block; margin-top: 22px; color: var(--lime); font-weight: 600; text-decoration: none; }
+.made .tile a.go { display: inline-block; margin-top: 22px; color: var(--accent); font-weight: 600; text-decoration: none; }
 .made .tile a.go::after { content: " \2192"; }
 
 /* ---------- support ---------- */
@@ -162,7 +172,7 @@ code.inline { font: 14px ui-monospace, Menlo, monospace; background: rgba(255,25
 .heart:hover { background: #fff; }
 .give { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; }
 .heart.cup { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.35); }
-.heart.cup::before { content: "\2615"; color: var(--lime); }
+.heart.cup::before { content: "\2615"; color: var(--accent); }
 .heart.cup:hover { background: rgba(255,255,255,.08); }
 
 /* ---------- credits ---------- */
@@ -191,14 +201,12 @@ footer .sp { flex: 1; }
   .bento { grid-template-columns: 1fr; } .tile.w2, .tile.w3, .tile.w4 { grid-column: auto; }
   .split, .made, .plat { grid-template-columns: 1fr; }
   nav .hide { display: none; }
-  .floaters img:nth-child(even) { display: none; }   /* only the top two fit beside the words */
-  .band { height: auto; padding: 110px 0 90px; } .band .wrap { padding-bottom: 0; } .duo { grid-template-columns: 1fr; }
+  .light-grid, .facts { grid-template-columns: 1fr; } .sound { right: 34px; bottom: 12px; padding: 9px 14px; font-size: 14px; }
+  .band { height: auto; padding: 150px 0 130px; } .band .wrap { padding-bottom: 0; } .duo { grid-template-columns: 1fr; }
   .ai-grid { grid-template-columns: 1fr; gap: 28px; margin-top: 60px; }
   .more-grid { grid-template-columns: 1fr 1fr; gap: 28px; }
-  .gallery { grid-template-columns: 1fr; gap: 44px; margin-top: 60px; }
 }
 @media (max-width: 600px) {
-  .floaters { display: none; }   /* no room beside the words */
   .more-grid { grid-template-columns: 1fr; }
 }
 .mobile-steps { display: none; }
@@ -208,16 +216,19 @@ footer .sp { flex: 1; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .tilt { transform: none !important; }
-  .floaters img, .band .bg { transform: none !important; }
+  :root { transition: none; } .light-grid img { transition: none; }
+  .band .bg { transform: none !important; }
   .reveal { opacity: 1; transform: none; transition: none; }
   .statement .w { color: var(--ink); }
 }
 </style>
 </head>
 <body>
+<div class="aura" aria-hidden="true"></div>
 
 <nav><div class="wrap">
   <a class="brand" href="./"><img src="img/icon.png" alt="">Volyme</a>
+  <a class="hide" href="#show">The show</a>
   <a class="hide" href="#tour">Tour</a>
   <a class="hide" href="#ai">AI</a>
   <a class="hide" href="#more">Features</a>
@@ -227,108 +238,109 @@ footer .sp { flex: 1; }
   <a class="get" href="#install">Install</a>
 </div></nav>
 
-<header class="hero">
-  <div class="floaters" aria-hidden="true">
-    <img src="img/cover-pelagic.jpg" alt="" data-speed="-.35" style="left:4%;top:240px;transform:rotate(-8deg)">
-    <img src="img/cover-echoes.jpg" alt="" data-speed="-.18" style="left:2.5%;top:500px;transform:rotate(5deg)">
-    <img src="img/cover-brainfog.jpg" alt="" data-speed="-.42" style="right:5%;top:200px">
-    <img src="img/cover-traces.jpg" alt="" data-speed="-.22" style="right:2.5%;top:470px;transform:rotate(-4deg)">
-  </div>
+<header class="hero" data-tint="#ffb38a #b03a78">
   <div class="wrap" style="position:relative;z-index:2">
-    <img class="icon" src="img/icon.png" alt="Volyme">
     <h1>Every room.<br><span>One little app.</span></h1>
-    <p class="lede">Volyme is a small, fast controller for your <b>Sonos</b> speakers, with a model of your choice built in. It tells you the story of every song, maps your music by mood, and does what you ask. Right from your menu bar.</p>
+    <p class="lede">Volyme is a small, fast controller for your <b>Sonos</b> speakers. A model of your choice lights a show for every song, shapes the evening, and does what you ask. All of it moves with the music in the room.</p>
     <a class="dmg" href="https://github.com/helloodokai/volyme/releases/latest/download/Volyme.dmg">Download for Mac</a>
-    <p class="or">or paste this into Terminal, on a Mac or Linux</p>
-    <div class="cmd">
-      <code>curl -fsSL https://raw.githubusercontent.com/helloodokai/volyme/main/install.sh | sh</code>
-      <button type="button" data-copy>Copy</button>
-    </div>
     <p class="small">Free. The Mac app needs Apple silicon and macOS 26. No account. No cloud.</p>
   </div>
-  <div class="stage"><div class="tilt" id="tilt"><img src="img/desk.jpg" width="1800" height="840" alt="Volyme's menu bar player open on a Mac, with four rooms, their songs and volumes"></div></div>
+  <div class="stage"><div class="tilt" id="tilt"><video id="film" poster="img/show-poster.jpg" width="1280" height="800" muted loop playsinline preload="metadata" aria-label="Volyme playing a song: the main window, then the whole window given to the song, as points of light that move to its beat">
+      <source src="img/show-small.mp4" type="video/mp4" media="(max-width: 720px)"><source src="img/show.mp4" type="video/mp4"></video></div>
+    <button class="sound" id="sound" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="waves" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="off" d="m16 10 5 5m0-5-5 5"/></svg><span>Play the sound</span></button></div>
 </header>
 
-<section class="statement"><div class="wrap">
+<section class="lights" id="show" data-tint="#e9a4f0 #7a35b8" style="padding-top:170px"><div class="wrap">
+  <div class="reveal"><div class="eyebrow">The show</div><h2 class="big">Every song,<br>its own light.</h2>
+    <p class="lede" style="margin-top:22px">Press V and the window belongs to the song. Your model picks how the light moves and three colours that sit with the cover, then sixteen thousand points of it follow what your speakers are playing.</p></div>
+  <div class="light-grid">
+    <figure class="reveal"><img src="img/show-0.jpg" width="1400" height="876" loading="lazy" alt="Swimming With Whales by Purrple Cat: slow waves of violet light"></figure>
+    <figure class="reveal"><img src="img/show-2.jpg" width="1400" height="876" loading="lazy" alt="Brain Fog by Purrple Cat: warm sparks rising from a dark floor"></figure>
+    <figure class="reveal"><img src="img/show-1.jpg" width="1400" height="876" loading="lazy" alt="Echoes From Forgotten Hearts by Vision Éternel: veils of dusty rose"></figure>
+    <figure class="reveal"><img src="img/show-3.jpg" width="1400" height="876" loading="lazy" alt="Traces by Bouet: ash-grey snow drifting"></figure>
+  </div>
+  <div class="facts">
+    <div class="reveal"><h3>It hears the room</h3><p>With your say-so, Volyme listens through your computer&rsquo;s microphone. Bass, treble and every hit move the light as they land.</p></div>
+    <div class="reveal"><h3>Then forgets it</h3><p>The sound becomes a few numbers and is gone. It&rsquo;s never recorded or sent anywhere, and you can turn it off in Settings.</p></div>
+    <div class="reveal"><h3>Ten ways to move</h3><p>Tide, rain, embers, galaxy, bloom, aurora, city, flock, tunnel and snow. When the song changes, one pours into the next.</p></div>
+  </div>
+</div></section>
+
+<section class="statement" data-tint="#ffc56b #8f3d3a"><div class="wrap">
   <p id="words">Click the <em class="hot">speaker</em> in your menu bar. Every room, what it's playing, and how loud. <em class="hot">Pause the kitchen.</em> Turn the study down. Never open a thing.</p>
 </div></section>
 
-<section class="story" id="tour" style="--steps:6">
+<section class="story" id="tour" style="--steps:6" data-tint="#f0a0b4 #6d3a78">
   <div class="pin">
     <div>
       <div class="steps">
         <div class="step on"><div class="eyebrow">Now playing</div><h3>The cover, big. The controls, simple.</h3><p>Every group at a glance, with a volume for each room. The whole window takes its colours from the album.</p></div>
         <div class="step"><div class="eyebrow">Rooms</div><h3>Drag to group. Drag to turn up.</h3><p>Drop one room onto another and they play together. Drag a room up or down to set its volume. Drag it out to let it play on its own.</p></div>
-        <div class="step"><div class="eyebrow">The story</div><h3>Liner notes, written live.</h3><p>A model of your choice writes about the track while it plays, with its sources, and your own notes on the song sit beside it. It always says which model wrote it.</p></div>
-        <div class="step"><div class="eyebrow">Saved</div><h3>Keep what you love.</h3><p>One click saves the song, its cover and its notes. Export the lot as CSV or text whenever you like.</p></div>
-        <div class="step"><div class="eyebrow">Heard</div><h3>What was that song?</h3><p>Every track that played, in which room and when. Search it by song, artist or album.</p></div>
-        <div class="step"><div class="eyebrow">Playlist</div><h3>Twenty more like this.</h3><p>Ask for a playlist that follows the song on now, then take it to Spotify or Apple Music.</p></div>
+        <div class="step"><div class="eyebrow">Find</div><h3>Something good, already lined up.</h3><p>Your model gets three sets ready for the room and the time of day. One press plays one. Or say what you want in your own words.</p></div>
+        <div class="step"><div class="eyebrow">Shape an evening</div><h3>Draw how the night should go.</h3><p>Say &ldquo;dinner, then dancing&rdquo; and your model draws the line. Drag it as the evening changes, and the music follows.</p></div>
+        <div class="step"><div class="eyebrow">Mood map</div><h3>Your music, as a place.</h3><p>Every song sits where it feels right, and your model names the places they gather. Click Midnight piano to go there.</p></div>
+        <div class="step"><div class="eyebrow">The story</div><h3>Liner notes, written live.</h3><p>A model of your choice writes about the track while it plays, with its sources, and your own notes on the song sit beside it.</p></div>
       </div>
       <div class="dots" id="dots"><i class="on"></i><i></i><i></i><i></i><i></i><i></i></div>
     </div>
     <div class="mac story-mac" id="storymac">
       <img class="on" src="img/now.jpg" alt="The main window, playing Swimming With Whales by Purrple Cat">
       <img class="zoom" src="img/now.jpg" alt="The room tiles: drag to group or set volume">
-      <img src="img/notes.jpg" alt="Notes about the playing song, written by a model">
-      <img src="img/saved.jpg" alt="Saved songs with their covers" loading="lazy">
-      <img src="img/heard.jpg" alt="Every song that played, by day and room" loading="lazy">
-      <img src="img/playlist.jpg" alt="A playlist that follows the playing song" loading="lazy">
+      <img src="img/find.jpg" alt="Find: three sets lined up for Thursday morning in the lounge" loading="lazy">
+      <img src="img/shape.jpg" alt="Shape an evening: a line from winding down, through dinner and dancing, to goodbyes" loading="lazy">
+      <img src="img/moodmap.jpg" alt="The mood map, with places named Slow rain, Kitchen disco, Long drive and Midnight piano" loading="lazy">
+      <img src="img/notes.jpg" alt="Notes about the playing song, written by a model" loading="lazy">
     </div>
     <div class="mobile-steps">
       <div><div class="eyebrow">Now playing</div><h3>The cover, big. The controls, simple.</h3><p>Every group at a glance, with a volume for each room.</p><div class="mac"><img src="img/now.jpg" alt=""></div></div>
-      <div><div class="eyebrow">The story</div><h3>Liner notes, written live.</h3><p>A model of your choice writes about the track while it plays.</p><div class="mac"><img src="img/notes.jpg" alt="" loading="lazy"></div></div>
-      <div><div class="eyebrow">Saved</div><h3>Keep what you love.</h3><p>The song, its cover and its notes, one click.</p><div class="mac"><img src="img/saved.jpg" alt="" loading="lazy"></div></div>
-      <div><div class="eyebrow">Playlist</div><h3>Twenty more like this.</h3><p>For Spotify or Apple Music.</p><div class="mac"><img src="img/playlist.jpg" alt="" loading="lazy"></div></div>
+      <div><div class="eyebrow">Find</div><h3>Something good, already lined up.</h3><p>Three sets for the room and the time of day.</p><div class="mac"><img src="img/find.jpg" alt="" loading="lazy"></div></div>
+      <div><div class="eyebrow">Shape an evening</div><h3>Draw how the night should go.</h3><p>Say it or drag it, and the music follows.</p><div class="mac"><img src="img/shape.jpg" alt="" loading="lazy"></div></div>
+      <div><div class="eyebrow">Mood map</div><h3>Your music, as a place.</h3><p>Songs by feel, in places your model names.</p><div class="mac"><img src="img/moodmap.jpg" alt="" loading="lazy"></div></div>
     </div>
   </div>
 </section>
 
-<section class="band" id="ai">
-  <div class="bg" data-speed=".25" style="background-image:url(img/cover-pelagic.jpg)"></div>
+<section class="band" id="ai" data-tint="#ffab7d #9a4326">
+  <div class="bg" data-speed=".25" style="background-image:url(img/cover-brainfog.jpg)"></div>
   <div class="wrap duo">
   <div class="reveal">
     <div class="eyebrow">Integrated AI</div>
     <h2 class="big">Know what<br>you're hearing.</h2>
-    <p class="lede" style="margin-top:22px">The model isn't a chat box bolted on the side. It writes the story of the song as it plays, sizes up how it sounds, learns your taste, fills the room with music that fits, and runs the house when you ask. Get one that runs on your Mac with one press, pick OpenAI or Anthropic with your own key, or use Ollama.</p>
+    <p class="lede" style="margin-top:22px">The model isn't a chat box bolted on the side. It lights the show, lines up what to play next, shapes your evening, tells you the story of the song, and runs the house when you ask. Get one that runs on your Mac with one press, pick OpenAI or Anthropic with your own key, or use Ollama.</p>
     <div class="chips"><span>On your Mac, one press</span><span>OpenAI</span><span>Anthropic</span><span>Ollama, local or cloud</span><span>Web search with sources</span><span>Off until you turn it on</span></div>
   </div>
-  <div class="film reveal"><video src="img/volyme.mp4" poster="img/volyme-poster.jpg" muted loop playsinline autoplay preload="metadata" aria-label="Volyme in 30 seconds: liner notes written live by the model you choose"></video></div>
+  <div class="mac reveal"><img class="on" src="img/ask.jpg" alt="Asked for something mellow in the kitchen, Volyme turns it down and lines up songs, ticking off each step" loading="lazy"></div>
   </div>
   <div class="wrap ai-grid">
     <div class="reveal"><h3>The story, written live</h3><p>Who made it, how and why, appearing beside the cover as the model writes, with pictures of the artist. Turn on web search and every fact links to where it came from.</p></div>
-    <div class="reveal"><h3>Ask your house</h3><p>Press A and say &ldquo;something mellow for the kitchen while I cook&rdquo; or &ldquo;turn the den down and play what I liked last Sunday&rdquo;. The model writes a short plan and Volyme does each step, showing you as it goes.</p></div>
+    <div class="reveal"><h3>Ask your house</h3><p>Say &ldquo;something mellow for the kitchen while I cook&rdquo; or &ldquo;turn the den down and play what I liked last Sunday&rdquo;. The model writes a short plan and Volyme does each step, showing you as it goes.</p></div>
     <div class="reveal"><h3>A sound card</h3><p>Genre, era, three moods and a radar of energy, brightness, dance, acoustic, vocals and tempo, steered by the song&rsquo;s real BPM, genres and year from Deezer.</p></div>
-    <div class="reveal"><h3>A mood map</h3><p>Everything you&rsquo;ve heard, placed by feel. Drag the dot to a mood to see your songs there, or ask for new ones, checked against MusicBrainz so nothing is made up.</p></div>
+    <div class="reveal"><h3>Real songs only</h3><p>Ask for something new and each suggestion is checked against MusicBrainz or Spotify first, so nothing is made up.</p></div>
     <div class="reveal"><h3>Mood radio</h3><p>Fill the room with songs that feel like the dot, or drift from one mood to another, calm to lively over an hour. It plays from the Sonos queue, so Volyme can close.</p></div>
     <div class="reveal"><h3>Your taste</h3><p>A short profile the model writes from what you saved, turned down and skipped, and when you listen. It&rsquo;s yours to edit, and everything else leans on it.</p></div>
     <div class="reveal"><h3>A DJ between songs</h3><p>When one song ends, one line on how the next follows it: a shared producer, a sample, a scene, a turn in mood.</p></div>
     <div class="reveal"><h3>Twenty more like this</h3><p>A playlist that starts from the song on now. Play it straight on your Sonos, or save it to Spotify as a playlist of your own.</p></div>
     <div class="reveal"><h3>Your week</h3><p>A short note on how your listening went: artists new to you, the moods and energy of what you played, and the rooms it played in.</p></div>
   </div>
-  <div class="wrap gallery">
-    <figure class="reveal"><div class="mac"><img src="img/ask.jpg" alt="Ask your house: a request in plain words, the model's plan, and each step ticked off as Volyme does it" loading="lazy"></div><figcaption><b>Ask your house.</b> Say it in your own words; every step shows as it happens.</figcaption></figure>
-    <figure class="reveal"><div class="mac"><img src="img/moodmap.jpg" alt="The mood map: songs placed by brightness and energy, with mood radio and the songs near the dot" loading="lazy"></div><figcaption><b>The mood map.</b> Your songs by feel, and a radio that stays there or drifts.</figcaption></figure>
-    <figure class="reveal"><div class="mac"><img src="img/listening.jpg" alt="Your listening: the model's note on your week, new artists, genres and moods, and your taste" loading="lazy"></div><figcaption><b>Your week and your taste.</b> Written from what you played, and yours to edit.</figcaption></figure>
-  </div>
   <div class="wrap reveal" style="position:relative;margin-top:70px;max-width:1280px">
     <p class="small" style="font-size:16px;max-width:760px">Any model: one that runs on your Mac (Apple silicon), OpenAI, Anthropic, or any Ollama model on your own computer or in Ollama Cloud. Volyme always says which one wrote what. Keys stay in the system keychain, and nothing is sent anywhere until you turn a feature on.</p>
   </div>
 </section>
 
-<div class="wrap">
+<div class="wrap" data-tint="#9fc4ff #3a4aa8">
   <div class="bento">
-    <div class="tile w4 menubar reveal"><div class="eyebrow">Menu bar</div><h3>Always one click away.</h3><p>Play, pause and volume for every room, without opening the window. Volyme keeps running when you close it.</p><img src="img/desk.jpg" alt="" loading="lazy"></div>
+    <div class="tile w4 menubar reveal"><div class="eyebrow">Menu bar</div><h3>Always one click away.</h3><p>Play a set, skip, group rooms and set each one&rsquo;s volume, without opening the window.</p><img src="img/desk.jpg" alt="" loading="lazy"></div>
     <div class="tile w2 reveal"><div class="num">0</div><h3>accounts</h3><p>No sign-in, no cloud. Volyme talks to your speakers on your own network.</p></div>
     <div class="tile w2 reveal"><div class="num">20</div><h3>song playlists</h3><p>Starting from whatever's on, ready to import.</p></div>
     <div class="tile w2 reveal"><div class="num">5</div><h3>when it&rsquo;s not for you</h3><p>Mark a song not for you and, when it comes on again, the rooms playing it drop to 5 until it&rsquo;s over. It&rsquo;s kept out of every suggestion too.</p></div>
     <div class="tile w2 reveal"><div class="num">1</div><h3>click to save</h3><p>The song, its cover and its notes, kept together.</p></div>
-    <div class="tile w2 cream reveal"><div class="num">2</div><h3>platforms</h3><p>macOS and Linux, from one line in a terminal.</p></div>
-    <div class="tile w3 reveal"><div class="eyebrow">Favourites</div><h3>Your Sonos favourites, as covers.</h3><p>Pick one and it plays in the room you're looking at.</p><div class="shot"><img src="img/favourites.jpg" alt="Favourites as a grid of covers" loading="lazy"></div></div>
+    <div class="tile w2 reveal"><div class="num">V</div><h3>for the show</h3><p>One key fills the window with the song. The same key brings it back.</p></div>
+    <div class="tile w3 reveal"><div class="eyebrow">Saved</div><h3>Keep what you love.</h3><p>Play it all as one long list, or export it whenever you like.</p><div class="shot"><img src="img/saved.jpg" alt="Saved songs with their covers" loading="lazy"></div></div>
     <div class="tile w3 reveal"><div class="eyebrow">Heard</div><h3>A diary of everything that played.</h3><p>Searchable, by day and by room.</p><div class="shot"><img src="img/heard.jpg" alt="The Heard list" loading="lazy"></div></div>
   </div>
 </div>
 
-<div class="wrap">
+<div class="wrap" data-tint="#e9a4f0 #5a3aa0">
   <section class="more" id="more">
     <div class="reveal">
       <div class="eyebrow">And the little things</div>
@@ -343,10 +355,10 @@ footer .sp { flex: 1; }
       <div class="reveal"><h3>Room sound</h3><p>Bass, treble and loudness for each room, kept on the speaker so they hold in every app.</p></div>
       <div class="reveal"><h3>Your Spotify</h3><p>Sign in once and your playlists sit under Favourites, playing through your Sonos&rsquo;s own Spotify account.</p></div>
       <div class="reveal"><h3>Open it anywhere</h3><p>Every song has a little icon that opens it in Spotify or Apple Music, the app or the web.</p></div>
-      <div class="reveal"><h3>An aura that keeps time</h3><p>A glow in the song&rsquo;s colours breathes behind the cover with a groove of its own, building and falling with the song.</p></div>
+      <div class="reveal"><h3>An aura that moves too</h3><p>Behind the cover, a glow and a ring of dots in the song&rsquo;s colours follow the same sound as the show.</p></div>
       <div class="reveal"><h3>Media keys</h3><p>Play, pause and skip from your keyboard or headphones, with the song in Control Center on a Mac.</p></div>
       <div class="reveal"><h3>Every room&rsquo;s speaker</h3><p>Each room shows what kind of speaker it is, from a portable to a soundbar or a sub.</p></div>
-      <div class="reveal"><h3>All from the keyboard</h3><p>Space, arrows, + to save, &minus; for not for me, N for the story, P for more, U for up next, A to ask.</p></div>
+      <div class="reveal"><h3>All from the keyboard</h3><p>Space, arrows, + to save, &minus; for not for me, N for the story, P for more, U for up next, V for the show.</p></div>
     </div>
   </section>
 
@@ -357,6 +369,7 @@ footer .sp { flex: 1; }
       <ul class="ticks">
         <li>Talks to your speakers directly, on your network</li>
         <li>Online only for covers, artist pictures, song facts from Deezer and MusicBrainz, Spotify if you sign in, the model you pick, and GitHub for updates</li>
+        <li>Listens to the room only if you allow it, and never records or sends the sound</li>
         <li>Keys stay in the system keychain</li>
         <li>No analytics, no tracking</li>
         <li>Clear any of it from Settings, any time</li>
@@ -371,7 +384,7 @@ footer .sp { flex: 1; }
       <h2 class="big">Drag it in.<br>That's it.</h2>
       <p class="lede" style="margin:24px auto 0">On a Mac, download it and drag Volyme to Applications. After that, it keeps itself current: <b>Check for updates</b> in Settings, one click, and your saved songs and settings stay put.</p>
       <a class="dmg" style="margin-top:34px" href="https://github.com/helloodokai/volyme/releases/latest/download/Volyme.dmg">Download for Mac</a>
-      <p class="or">or paste this into Terminal, on a Mac or Linux</p>
+      <p class="or">or paste this into Terminal</p>
       <div class="cmd">
         <code>curl -fsSL https://raw.githubusercontent.com/helloodokai/volyme/main/install.sh | sh</code>
         <button type="button" data-copy>Copy</button>
@@ -379,7 +392,7 @@ footer .sp { flex: 1; }
     </div>
     <div class="plat reveal">
       <div><h4>macOS</h4><p>Apple silicon, macOS 26 or later. Look for the speaker in your menu bar.</p></div>
-      <div><h4>Linux</h4><p>x86_64. Adds Volyme to your apps menu and a <code class="inline">volyme</code> command. Opens as an app window in Chrome, Edge or Chromium.</p></div>
+      <div><h4>Linux</h4><p>x86_64. This version is on its way; <a href="https://github.com/helloodokai/volyme/releases/tag/v1.28.2">1.28.2</a> is there for now. It opens as an app window in Chrome, Edge or Chromium.</p></div>
       <div><h4>Anything else</h4><p>The installer builds Volyme from source with Vow. You'll need a C compiler and python3.</p></div>
     </div>
   </section>
@@ -388,7 +401,7 @@ footer .sp { flex: 1; }
     <div class="tile reveal"><div class="eyebrow">Written in Vow</div><h3>Every function says what it can touch.</h3>
       <p>Vow is a small compiled language for agents to write and people to review. In Volyme you can read, function by function, which hosts it may reach, which files it may write, and where a model is used.</p>
       <a class="go" href="https://helloodokai.github.io/vow/">Meet Vow</a></div>
-    <div class="tile cream reveal"><div class="eyebrow">An Odokai app</div><h3>Made by Odokai.</h3>
+    <div class="tile reveal"><div class="eyebrow">An Odokai app</div><h3>Made by Odokai.</h3>
       <p>Odokai builds tools where people and agents work together. Volyme is one of the small, useful apps made along the way.</p>
       <a class="go" href="https://odok.ai">odok.ai</a></div>
   </section>
@@ -402,7 +415,7 @@ footer .sp { flex: 1; }
 
   <section class="credits">
     <h3>Music and covers on this page</h3>
-    <p>Every song and album cover shown here is released under a Creative Commons licence; the rooms are made up. Covers are resized copies of the files on Wikimedia Commons, each under its own licence. The songs are by Purrple Cat (CC BY 4.0).</p>
+    <p>Every song and album cover shown here is released under a Creative Commons licence; the rooms are made up. Covers are resized copies of the files on Wikimedia Commons, each under its own licence. The songs are by Purrple Cat (CC BY 4.0); Vision Éternel and Bouet are shown by album. The tune in the film, First Light, was made for this page.</p>
     <ul>
       <li><img src="img/cover-pelagic.jpg" alt=""><span><b>Pelagic Journey</b>Purrple Cat · <a href="https://commons.wikimedia.org/wiki/File:Purrple_Cat_-_Pelagic_Journey_(album_cover).jpg">CC BY 4.0</a></span></li>
       <li><img src="img/cover-brainfog.jpg" alt=""><span><b>Brain Fog</b>Purrple Cat · <a href="https://commons.wikimedia.org/wiki/File:Purrple_Cat_-_Brain_Fog_(album_cover).jpg">CC BY 4.0</a></span></li>
@@ -446,21 +459,44 @@ for (const node of [...words.childNodes]) {
 }
 
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// the film plays while it can be seen, silent until asked; with reduced motion it waits to be asked
+const film = document.getElementById("film"), sound = document.getElementById("sound");
+new IntersectionObserver(([e]) => { if (!e.isIntersecting) film.pause(); else if (!still || !film.muted) film.play().catch(() => {}); }, { threshold: .15 }).observe(film);
+sound.onclick = () => {
+  film.muted = !film.muted;
+  if (!film.muted) { film.currentTime = 0; film.play().catch(() => {}); } else if (still) film.pause();
+  sound.setAttribute("aria-pressed", String(!film.muted));
+  sound.lastElementChild.textContent = film.muted ? "Play the sound" : "Mute";
+};
+
+// the page's colours: those of the part in the middle of the screen
+const tints = [...document.querySelectorAll("[data-tint]")];
+let tinted = null;
+function tint() {
+  const here = tints.filter(n => n.getBoundingClientRect().top < innerHeight * .55).pop() || tints[0];
+  if (here === tinted) return;
+  tinted = here;
+  const [accent, glow] = here.dataset.tint.split(" ");
+  document.documentElement.style.setProperty("--accent", accent);
+  document.documentElement.style.setProperty("--glow", glow);
+}
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const tilt = document.getElementById("tilt");
-const floaters = [...document.querySelectorAll("[data-speed]")];
+const drifting = [...document.querySelectorAll("[data-speed]")];
 const story = document.querySelector(".story");
 const steps = [...document.querySelectorAll(".step")], dots = [...document.querySelectorAll("#dots i")], shots = [...document.querySelectorAll("#storymac img")];
 let shown = 0;
 
 function frame() {
   const vh = innerHeight, y = scrollY;
+  tint();
   if (!still) {
     // the hero picture tips up and grows as you start to scroll
     const p = clamp(y / (vh * .7), 0, 1);
     tilt.style.setProperty("--rx", `${22 * (1 - p)}deg`);
     tilt.style.setProperty("--s", `${.86 + .14 * p}`);
-    for (const f of floaters) {
+    for (const f of drifting) {
       const r = f.parentElement.getBoundingClientRect();
       const base = f.style.transform.replace(/translate3d\([^)]*\)\s*/, "");
       f.style.transform = `translate3d(0, ${(r.top + r.height / 2 - vh / 2) * parseFloat(f.dataset.speed)}px, 0) ${base}`;
