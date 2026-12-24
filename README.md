@@ -2,17 +2,19 @@
 
 <h1 align="center">Volyme</h1>
 
-<p align="center">A small, fast controller for your Sonos speakers, for macOS and Linux. Say it VOL-im.<br>
+<p align="center">One small, fast app for the music on your Mac and your Sonos speakers, for macOS and Linux. Say it VOL-im.<br>
 An <a href="https://odok.ai">Odokai</a> app, written in <a href="https://github.com/helloodokai/vow">Vow</a>.</p>
 
 <p align="center"><a href="https://helloodokai.github.io/volyme/">helloodokai.github.io/volyme</a></p>
 
 ---
 
-Volyme finds the speakers on your network and lets you play, pause, skip, group rooms and turn them up,
-from a window or from the menu bar. No account, no sign-in, no cloud: it talks to the speakers directly.
+Volyme finds the Sonos speakers on your network and lets you play, pause, skip, group rooms and turn them up,
+from a window or from the menu bar. Your Mac is a room beside them, and it works with just the Mac too. No account,
+no sign-in, no cloud: it talks to them directly.
 
 - **Three places**: Now playing, Your music (playlists, Saved, Heard, your listening and notes) and Find (ask, sets, radio and the mood map). A small player stays at the bottom of the other screens.
+- **This Mac**: whatever is playing on it, from any app, shows as a room of its own, with play, skip and volume. Spotify can play there or move between the Mac and a Sonos room, carrying on from the same spot.
 - **Ready for you** (optional): with a model of your own (on this Mac, or Ollama) and a Spotify key, Volyme lines up three sets for the room and the time of day from what you play there: songs you know, some you've left alone for a while, and some new to you, each checked on Spotify. One press plays one. Songs already looked up are remembered, so Spotify is asked as little as possible.
 - **Now playing**: album art, the room or group, volume for each room, drag rooms together to group them.
 - **Move the music**: Move to, beside the room's name, sends what's playing (queue and all) to another room without a gap, and the rooms it leaves go quiet.
