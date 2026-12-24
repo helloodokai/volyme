@@ -442,7 +442,7 @@ svg.icon { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: 
 }
 @media (max-width: 560px) {
   .stage { padding: 50px 18px 18px; }
-  .cover-stack { width: clamp(150px, min(72vw, 38vh), 300px); }
+  .cover-stack { width: clamp(130px, min(72vw, calc(100vh - 484px)), 300px); }   /* what's left once the controls and the tabs have their room */
   .where-row { margin-bottom: 6px; }
   h1 { font-size: 24px; }
   .artist { font-size: 16px; }
@@ -1177,3 +1177,4 @@ body:not([data-screen=now], [data-screen=notes]) .said { bottom: calc(108px + va
   .level { margin-top: 14px; }
   .house { margin-top: 20px; }
 }
+@media (max-width: 560px) { .library-head [id$="-csv"], .library-head [id$="-text"], .library-head [id$="-txt"] { display: none; } }   /* files are for a bigger window */

@@ -12,24 +12,27 @@ An <a href="https://odok.ai">Odokai</a> app, written in <a href="https://github.
 Volyme finds the speakers on your network and lets you play, pause, skip, group rooms and turn them up,
 from a window or from the menu bar. No account, no sign-in, no cloud: it talks to the speakers directly.
 
+- **Three places**: Now playing, Your music (playlists, Saved, Heard, your listening and notes) and Find (ask, sets, radio and the mood map). A small player stays at the bottom of the other screens.
+- **Ready for you** (optional): with a model of your own (on this Mac, or Ollama) and a Spotify key, Volyme lines up three sets for the room and the time of day from what you play there: songs you know, some you've left alone for a while, and some new to you, each checked on Spotify. One press plays one. Songs already looked up are remembered, so Spotify is asked as little as possible.
 - **Now playing**: album art, the room or group, volume for each room, drag rooms together to group them.
 - **Move the music**: Move to, beside the room's name, sends what's playing (queue and all) to another room without a gap, and the rooms it leaves go quiet.
-- **Menu bar player**: play, skip and volume without opening the window.
-- **Favourites**: your Sonos favourites, one click to play.
+- **Menu bar player**: play, skip, volume and grouping for every room, and one press to play a ready set or something you started lately, without opening the window.
+- **Favourites**: your Sonos favourites, in Your music, one click to play.
 - **Up next**: the queue of the room on screen. Click a track to play it, drag one to move it, remove one, or clear it all.
 - **Even out**: a group whose speakers differ gets Even out, which sets every speaker to their average. Or set Settings to keep grouped speakers even: then the group, or any one room, moves them all together.
 - **Speaker icons**: each room shows what kind of speaker it is (a speaker, a big speaker, a portable, a soundbar, an amp or a sub), read once from the speaker; hover for its model.
 - **Open in Spotify or Apple Music**: every song in Heard, Saved, playlists and the mood map has a small icon that opens it in the Spotify or Music app (Apple Music at the song itself), or on the web when the app isn't installed. Pick Spotify, Apple Music or both in Settings.
 - **Your Spotify playlists**: sign in to Spotify once in Settings and your playlists sit under Favourites, with a box to find one. A tap plays it on the room on screen through your Sonos's own Spotify account, and Volyme's usual controls take it from there. Volyme's own playlists and the mood map's picks have Save to Spotify, which makes them a private playlist there. Sign-in needs your developer key and `http://127.0.0.1:8899/callback` added as a Redirect URI in that app's settings.
 - **Play these**: a playlist or the mood map's picks play on the room on screen, through the Spotify account your Sonos already has. Volyme finds each song with a free Spotify developer key of your own (Settings), kept in the system keychain.
-- **Ask your house**: press A and say what you want, like "something mellow for the kitchen while I cook" or "turn the den down and play what I liked last Sunday". Your model writes a short plan; Volyme keeps only steps it already knows (volume, mute, play, pause, skip, group, a Sonos favourite, songs through Spotify) and does them, showing each.
-- **Your taste**: a short profile your model writes from what you saved, turned down and skipped, and when you listen. It's yours to edit, and playlists, mood picks, the DJ and Ask your house lean on it.
+- **Ask**: press A, or open Find, and say what you want, like "something mellow for the kitchen while I cook" or "turn the den down and play what I liked last Sunday". Your model writes a short plan; Volyme keeps only steps it already knows (volume, mute, play, pause, skip, group, a Sonos favourite, songs through Spotify) and does them, showing each, and says which didn't go through. Say what to change and it carries on from there.
+- **Your taste**: a short profile your model writes from what you saved, turned down and skipped, and when you listen. It's yours to edit, and playlists, mood picks, the DJ and Ask lean on it.
 - **The DJ**: between songs, one line on how the next follows the last. Off in Settings.
 - **Room habits**: when music starts in a room, a quiet line says how loud it usually plays at this time of day and what, with a tap to set that volume or find songs with that feel.
 - **Your listening**: this week first, with a short note from your model on how it went, artists new to you, and the genres, moods and energy of what you played (from the mood map's sound cards); then plays over the last two weeks and through the day, and your top artists, songs, rooms and sources, from what Volyme has heard.
 - **Aura strength**: Settings sets how strong the glow behind the cover is, or turns it off.
 - **Media keys**: on a Mac, F7, F8 and F9 (and headphone buttons) go back, play or pause, and skip in the room on screen once a room is playing from Volyme (the Mac sends them to the app that last played sound), and Control Center's Now Playing shows the song and its cover. The volume keys stay with the Mac's own volume; ↑ ↓ turn the speakers up and down.
-- **Keys**: Space plays or pauses, ← and → skip, ↑ and ↓ change the volume, + saves the song and − marks it not for you, N opens the story and P makes more like this, U shows Up next, A asks your house, Esc goes back to now playing.
+- **When a speaker doesn't answer**: every press shows at once; if the speaker didn't take it, the screen goes back to how things are, says which room, and offers to try again.
+- **Keys**: 1, 2 and 3 go to Now playing, Your music and Find, Space plays or pauses, ← and → skip, ↑ and ↓ change the volume, + saves the song and − marks it not for you, N opens the story and P makes more like this, U shows Up next, A asks, Esc goes back.
 - **Updates**: Volyme checks GitHub for a new version once a day and says so with a small note at the top (and a system notification, once). Update installs it; Later skips that version.
 - **Where it's from**: the service playing (Spotify, Apple Music, TuneIn, AirPlay and others) shows quietly beside the room names.
 - **Aura**: a soft glow in the song's colours breathes behind the cover, swelling on the beat. Sonos doesn't share the sound itself, so it's an impression made from the song's tempo, energy and the room's volume, not a measurement.
