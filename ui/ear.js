@@ -12,7 +12,7 @@ const EAR_FFT = 1024;              // about 21 ms of sound at a time: longer lag
 // What it has heard so far, from nothing
 const earFresh = () => ({ bands: new Float32Array(EAR_BANDS), tops: new Float32Array(EAR_BANDS).fill(-200), feet: new Float32Array(EAR_BANDS).fill(200), past: [], flux: [], loud: [],
                           bass: 0, mid: 0, high: 0, level: 0, hit: 0, hits: 0, struck: -1, slow: 0, swell: 0, heard: false, last: 0 });
-const ear = { ...earFresh(), stream: null, context: null, node: null, data: null, opening: false, silent: 0 };
+const ear = { ...earFresh(), stream: null, context: null, node: null, data: null, opening: false, silent: 0, mics: [], dead: new Set(), alive: 0 };
 
 const mean = a => a.reduce((s, v) => s + v, 0) / (a.length || 1);
 const spread = a => { const m = mean(a); return Math.sqrt(mean(a.map(v => (v - m) ** 2))); };
@@ -85,15 +85,37 @@ const earCan = () => Boolean(navigator.mediaDevices?.getUserMedia);
 // As the sound is, not tidied up for a call: voice processing would take the music out, and turn other apps down
 const EAR_ASK = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
 
-// Prefer this computer's own microphone: opening a headset's would drop its music to call quality
+// The microphones worth trying, best first: this computer's own, then the one the system uses, then the rest. Opening
+// a headset's would drop its music to call quality, and a phone's wakes the phone, so those are left alone.
+const EAR_LEAVE = /iphone|ipad|airpods|headset|headphone|earbud|buds|beats/i;
+function earMics(all, used) {
+  const own = all.filter(d => /built-?in|macbook|internal|imac|studio display/i.test(d.label));
+  return [...new Set([...own, ...all.filter(d => d.deviceId === used), ...all])].filter(d => !EAR_LEAVE.test(d.label)).map(d => d.deviceId);
+}
+
+// The best of them not found dead. Their names only show once one is open, so the system's is opened first.
 async function earStream() {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: EAR_ASK });
-  const now = stream.getAudioTracks()[0], all = await navigator.mediaDevices.enumerateDevices().catch(() => []);
-  const own = all.find(d => d.kind === "audioinput" && /built-?in|macbook|internal|imac|studio display/i.test(d.label));
-  if (!own || own.deviceId === now.getSettings().deviceId) return stream;
-  now.stop();
-  return navigator.mediaDevices.getUserMedia({ audio: { ...EAR_ASK, deviceId: { exact: own.deviceId } } });
+  const track = stream.getAudioTracks()[0], used = track.getSettings().deviceId;
+  const all = await navigator.mediaDevices.enumerateDevices().catch(() => []);
+  ear.mics = earMics(all.filter(d => d.kind === "audioinput"), used);
+  const best = ear.mics.find(id => !ear.dead.has(id)) ?? used;
+  if (best === used) return stream;
+  track.stop();
+  return navigator.mediaDevices.getUserMedia({ audio: { ...EAR_ASK, deviceId: { exact: best } } });
 }
+
+// A room is never perfectly silent, so a microphone that gives nothing at all is switched off: a laptop's own is, with
+// its lid closed. After a moment of that, on to the next.
+const EAR_DEAD_MS = 2500;
+function earAlive(now) {
+  if (ear.context.state !== "running" || ear.data.some(v => v > -130)) ear.alive = now;
+  const id = ear.stream.getAudioTracks()[0].getSettings().deviceId;
+  if (now - ear.alive < EAR_DEAD_MS || ear.dead.has(id)) return;
+  ear.dead.add(id);
+  if (ear.mics.some(m => !ear.dead.has(m))) { closeEar(); openEar(); } else renderEar();
+}
+if (earCan()) navigator.mediaDevices.addEventListener?.("devicechange", () => ear.dead.clear());
 
 async function openEar() {
   if (ear.stream || ear.opening) return;
@@ -108,7 +130,7 @@ async function openEar() {
     quiet.gain.value = 0;                                          // pulled along by the output, and never heard from it
     context.createMediaStreamSource(stream).connect(node).connect(quiet).connect(context.destination);
     stream.getAudioTracks()[0].onended = closeEar;
-    Object.assign(ear, earFresh(), { stream, context, node, data: new Float32Array(node.frequencyBinCount) });
+    Object.assign(ear, earFresh(), { stream, context, node, data: new Float32Array(node.frequencyBinCount), alive: performance.now() });
     requestAnimationFrame(tickEar);
   } catch (e) {
     complain(e.name === "NotAllowedError" ? "Your computer isn't letting Volyme use the microphone. You can allow it in the system's privacy settings." : "No microphone was found.");
@@ -132,7 +154,10 @@ function tickEar(now) {
   if (!ear.node) return;
   requestAnimationFrame(tickEar);
   ear.node.getFloatFrequencyData(ear.data);
+  const heard = ear.heard;
   hearSound(ear, ear.data, ear.context.sampleRate / EAR_FFT, now / 1000);
+  if (ear.heard !== heard) renderEar();
+  earAlive(now);
 }
 
 // Open while there is music to hear and something on screen to move, and closed a little after there isn't
@@ -146,7 +171,7 @@ function earFollows() {
   if (Date.now() - ear.silent > 15000) closeEar();
 }
 document.addEventListener("visibilitychange", earFollows);
-addEventListener("pointerdown", () => { if (ear.stream && ear.context.state !== "running") ear.context.resume().catch(() => {}); });
+for (const kind of ["pointerdown", "keydown"]) addEventListener(kind, () => { if (ear.stream && ear.context.state !== "running") ear.context.resume().catch(() => {}); });
 
 function setEar(on) {
   localStorage.setItem("volyme.listen", on ? "on" : "off");
@@ -156,6 +181,9 @@ function setEar(on) {
 
 function renderEar() {
   for (const b of document.querySelectorAll("#ear-on button")) b.setAttribute("aria-checked", String((b.dataset.on === "1") === earWanted()));
+  const track = ear.stream?.getAudioTracks()[0], through = track?.label || "the microphone";
+  $("ear-now").textContent = !track ? "" : ear.heard ? `Hearing the music through ${through}.`
+    : ear.dead.has(track.getSettings().deviceId) ? `No sound is coming from ${through}. With a laptop's lid closed its own microphone is off.` : `Listening through ${through}. No music heard yet.`;
   $("ear-set").hidden = !earCan();
   $("show-ear").hidden = !earCan() || earChosen();
 }
