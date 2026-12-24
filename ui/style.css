@@ -1242,3 +1242,8 @@ body:not([data-screen=now], [data-screen=notes]) .said { bottom: calc(108px + va
 .shape-strip:hover, .shape-strip:focus-visible { opacity: 1; background: rgba(var(--on), .08); }
 .shape-strip svg { width: 132px; height: 26px; flex: none; }
 .shape-strip span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.show-ear { position: absolute; z-index: 1; top: calc(20px + var(--safe-top, 0px)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; width: max-content; max-width: calc(100% - 140px); padding: 12px 16px 12px 20px;
+  border-radius: 18px; background: rgba(20, 20, 26, .72); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); font-size: 13px; line-height: 1.4; }
+.show-ear p { max-width: 44ch; }
+.show-ear button { flex: none; }
+@media (max-width: 720px) { .show-ear { flex-wrap: wrap; } }

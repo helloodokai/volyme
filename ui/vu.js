@@ -1,12 +1,10 @@
-/* The aura: the cover breathes. Soft shapes in the song's colours swell out from behind the cover on each beat,
-   lean towards the louder channel, and send ripples out on the strong beats. Sonos never shares the sound
-   itself, so this is an impression, not a measurement: it moves to the song's tempo (Deezer's BPM, else the
-   card's tempo score), its energy and danceability from the sound card, and the room's volume. It keeps time
-   with the song's own clock, and each song gets a groove of its own: its hits, swing, and sections that rise,
-   build and fall away at the end. It settles into
-   a faint still glow when nothing plays or the room is muted. */
+/* The aura: the cover breathes. Soft shapes in the song's colours swell out from behind the cover with the sound
+   ear.js hears in the room, lean towards the bass or the treble, and send a ripple out on each strong hit. Where it
+   can't hear the music it does not pretend to: it sways slowly at the song's own tempo (Deezer's BPM, else the
+   card's tempo score), with its energy and the room's volume. It settles into a faint still glow when nothing plays
+   or the room is muted. */
 
-const vu = { key: "", bpm: 100, energy: 5, dance: 5, colour: "", needles: [0, 0], walk: [0, 0], last: 0, beat: 0, ripples: [], groove: null, grooveKey: "", staged: false };   // staged: the show (show.js) is up, in place of the glow
+const vu = { key: "", bpm: 100, energy: 5, colour: "", needles: [0, 0], last: 0, hits: 0, ripples: [], staged: false };   // staged: the show (show.js) is up, in place of the glow
 
 // a felt pulse between 70 and 140: Deezer often gives double or half
 function feltBpm(bpm) {
@@ -20,7 +18,7 @@ async function vuTrack(t) {
   const key = `${t.title}\n${t.artist}`;
   if (key === vu.key) return;
   vu.key = key;
-  Object.assign(vu, { bpm: 100, energy: 5, dance: 5, colour: "" });
+  Object.assign(vu, { bpm: 100, energy: 5, colour: "" });
   if (!t.title) return;
   let text = await vow.kept_card(t.title, t.artist).catch(() => "");
   if (text && !text.includes('"facts"')) text = await vow.card_facts(t.title, t.artist).catch(() => text);
@@ -29,15 +27,12 @@ async function vuTrack(t) {
     const k = JSON.parse(text);
     const s = k.scores || {};
     vu.energy = s.energy ?? 5;
-    vu.dance = s.dance ?? 5;
     vu.colour = readable(k.colour) || "";
     vu.bpm = feltBpm(k.facts && k.facts.bpm ? k.facts.bpm : 60 + 8 * (s.tempo ?? 5));
   } catch (_) {}
 }
 
-// Each song gets its own groove, dealt from its title and artist so it is the same every time it plays: a
-// 16-step pattern of kicks, snares and hats (four on the floor when it is danceable, a backbeat otherwise,
-// half time when it is slow and heavy), a swing, and how its sections rise and fall.
+// The same numbers for the same text every time
 function hashOf(text) {
   let h = 2166136261;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
@@ -47,23 +42,9 @@ function dealer(seed) {
   let x = seed || 1;
   return () => { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; return (x >>> 0) / 4294967296; };
 }
-function grooveFor(key, energy, dance, bpm) {
-  const rnd = dealer(hashOf(key));
-  const steps = Array.from({ length: 16 }, () => ({ hit: 0, pan: 0 }));
-  const add = (i, v, pan) => { steps[i].hit = Math.max(steps[i].hit, v); steps[i].pan += pan * v; };
-  const halfTime = bpm < 92 && energy >= 6 && rnd() < 0.6;
-  if (dance >= 6) for (const i of [0, 4, 8, 12]) add(i, 1, 0);           // four on the floor
-  else { add(0, 1, 0); add(rnd() < 0.5 ? 10 : 8, 0.85, 0); if (rnd() < 0.4) add(7, 0.6, 0); }
-  for (const i of halfTime ? [8] : [4, 12]) add(i, 0.9, -0.5);           // the snare, a little to the left
-  const hats = energy >= 7 ? 1 : energy >= 4 ? 2 : 4;                    // busier when it has more energy
-  for (let i = hats === 1 ? 1 : 2; i < 16; i += hats) add(i, 0.35 + rnd() * 0.2, i % 4 < 2 ? 0.4 : -0.2);
-  for (let i = 0; i < 16; i++) if (!steps[i].hit && rnd() < 0.12 + dance * 0.015) add(i, 0.25 + rnd() * 0.2, rnd() - 0.5);   // ghost notes
-  const shape = Array.from({ length: 16 }, () => rnd());                // how each 8-bar section sits
-  return { steps, swing: dance >= 5 ? 0.04 + rnd() * 0.12 : rnd() * 0.05, shape, sway: 0.6 + rnd() * 0.8, intro: 1 + Math.floor(rnd() * 2) };
-}
 
-// Where in the song we are, in beats: from the song's own clock when it has one, so the pulse starts with the
-// song and stops with it, else (radio) from the wall clock.
+// Where in the song we are, in beats: from the song's own clock when it has one, else (radio) from
+// the wall clock.
 function beatsNow(g, now) {
   const t = g.track.duration && typeof clock === "object"
     ? clock.pos + (Date.now() - clock.at) / 1000
@@ -71,52 +52,15 @@ function beatsNow(g, now) {
   return { beats: Math.max(0, t) * vu.bpm / 60, secs: t };
 }
 
-// how loud this 8-bar section is, 0.55 to 1.1: quieter in the first sections, a lift into each new one, the
-// song's own rises and falls in between, and a fade over the last fifteen seconds
-function sectionLevel(gv, beats, secs, duration) {
-  const section = Math.floor(beats / 32);
-  const into = (beats % 32) / 32;
-  let level = section < gv.intro ? 0.6 + 0.1 * section : 0.72 + 0.38 * gv.shape[section % 16];
-  if (into > 0.875) level += 0.12 * (into - 0.875) / 0.125;              // the build in the last bar
-  if (duration && secs > duration - 15) level *= Math.max(0.3, (duration - secs) / 15);
-  return level;
-}
-
-// where each needle wants to be now, 0 (rest) to 1 (full scale)
+// where each needle wants to be now, 0 (rest) to 1 (full scale): the bass on one side and the treble on the other
 function vuTargets(now) {
   const g = current();
   if (!g || !playing(g) || g.rooms.every(r => r.muted)) return [0, 0];
   vuTrack(g.track);
-  const gk = `${vu.key}|${vu.bpm}|${vu.energy}|${vu.dance}`;
-  if (vu.grooveKey !== gk) { vu.grooveKey = gk; vu.groove = grooveFor(vu.key, vu.energy, vu.dance, vu.bpm); }
-  const gv = vu.groove;
-  const { beats, secs } = beatsNow(g, now);
-  // the step we are on, with the off-beats pushed late by the swing
-  const sixteenth = beats * 4;
-  let hit = 0, pan = 0;
-  for (const back of [0, 1, 2]) {                                         // a hit rings on for a moment
-    const n = Math.floor(sixteenth) - back;
-    if (n < 0) continue;
-    const step = gv.steps[n % 16];
-    if (!step.hit) continue;
-    const at = n + (n % 2 ? gv.swing * 2 : 0);
-    const since = (sixteenth - at) / 4;                                   // in beats
-    if (since < 0) continue;
-    const jitter = 0.85 + 0.3 * dealer(hashOf(`${n}${vu.key}`))();       // no two hits quite alike
-    const ring = step.hit * jitter * Math.exp(-since * (step.hit > 0.8 ? 6 : 10));
-    hit += ring; pan += step.pan * ring / step.hit;
-  }
-  if (Math.floor(beats / 4) % 8 === 7 && Math.floor(sixteenth) % 16 >= 8) hit += 0.25 * ((sixteenth % 16) - 8) / 8;   // a fill into the next section
-  const section = sectionLevel(gv, beats, secs, g.track.duration);
-  const gain = 0.3 + 0.7 * Math.sqrt(g.volume / 100);
-  const body = 0.22 + 0.04 * vu.energy;                                   // the sustained sound under the hits
-  return [0, 1].map(i => {
-    vu.walk[i] = Math.max(-0.1, Math.min(0.1, vu.walk[i] + (Math.random() - 0.5) * 0.025));
-    const side = i ? pan : -pan;
-    const sway = 0.05 * gv.sway * Math.sin(beats * Math.PI / 8 + i * 1.3); // a slow lean across two bars
-    const level = (body + (0.32 + 0.03 * vu.energy) * hit * (1 + 0.35 * side) + sway + vu.walk[i]) * section;
-    return Math.max(0, Math.min(1.05, level * gain));
-  });
+  if (ear.heard) return [ear.bass, ear.high].map(side => Math.min(1.05, .1 + ear.level * .55 + side * .3 + ear.hit * .3));
+  const { beats, secs } = beatsNow(g, now), { duration } = g.track;
+  const edge = duration ? Math.min(1, .5 + secs / 12, Math.max(.3, (duration - secs) / 15)) : 1;      // in at the start, away at the end
+  return [0, 1].map(i => (.3 + .03 * vu.energy + .09 * Math.sin(beats * Math.PI / 8 + i * 1.3)) * edge * (.3 + .7 * Math.sqrt(g.volume / 100)));
 }
 
 // the shape's edge at an angle: a circle bent by a few slow waves, pushed out by the beat
@@ -240,17 +184,12 @@ function tickVu(now) {
   const targets = vuTargets(stillVu.matches ? 0 : now);
   vu.needles = vu.needles.map((n, i) => {
     const want = stillVu.matches && targets[i] ? 0.4 : targets[i];
-    return n + (want - n) * (1 - Math.exp(-dt / (want > n ? 0.07 : 0.28)));   // quick to swell, slow to settle
+    return n + (want - n) * (1 - Math.exp(-dt / (ear.heard ? (want > n ? .03 : .16) : .5)));   // quick to swell, slow to settle, and slower still when only swaying
   });
-  // a ripple on the first beat of each bar when it is loud, and a bigger one as each new section comes in
-  const g = current();
-  const beat = g ? Math.floor(beatsNow(g, now).beats) : 0;
-  if (beat !== vu.beat) {
-    vu.beat = beat;
-    const level = (vu.needles[0] + vu.needles[1]) / 2;
-    const section = beat % 32 === 0, bar = beat % 4 === 0;
-    if (!stillVu.matches && (section ? level > 0.2 : bar && level > 0.45))
-      vu.ripples.push({ born: t, seed: Math.random() * 6, strength: Math.min(1, level * (section ? 1.8 : 1.1)) });
+  // a ripple on each strong hit
+  if (ear.hits !== vu.hits) {
+    vu.hits = ear.hits;
+    if (!stillVu.matches && ear.hit > .7 && t - (vu.ripples.at(-1)?.born ?? 0) > .3) vu.ripples.push({ born: t, seed: Math.random() * 6, strength: ear.hit });
   }
   vu.ripples = vu.ripples.filter(r => t - r.born < 1.6);
   if (!vu.staged) drawAura(canvas, vu.needles, stillVu.matches ? 0 : t);

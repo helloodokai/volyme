@@ -18,6 +18,7 @@ MACOSX_DEPLOYMENT_TARGET=26.0 "$tmp/vow/bin/vowc" build main.vow --app --release
 cp "$tmp/up-program" dist/Volyme.app/Contents/Resources/up
 # what macOS shows when it asks whether Volyme may use the local network
 plutil -replace NSLocalNetworkUsageDescription -string "Volyme uses your local network to find your Sonos speakers and play music on them." dist/Volyme.app/Contents/Info.plist
+plutil -replace NSMicrophoneUsageDescription -string "Volyme listens to the music in the room so its pictures move with it. The sound is never recorded or sent anywhere." dist/Volyme.app/Contents/Info.plist
 plutil -remove NSCameraUsageDescription dist/Volyme.app/Contents/Info.plist || true
 codesign --force --deep --sign - dist/Volyme.app
 rm -f Volyme-macos-arm64.zip

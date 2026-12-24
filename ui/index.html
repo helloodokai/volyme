@@ -374,6 +374,14 @@
       <b id="aura-strength-n"></b>
     </label>
   </section>
+  <section class="group-set" id="ear-set">
+    <h3>Move with the music</h3>
+    <p class="say">Everything that moves follows the sound in the room, heard through this computer's microphone while music plays. The sound is never recorded, kept or sent. Without it the glow only sways at the song's tempo.</p>
+    <div class="seg" id="ear-on" role="radiogroup" aria-label="Move with the music" data-vow-nodrag>
+      <button data-on="1" role="radio">Listen</button>
+      <button data-on="0" role="radio">Don't listen</button>
+    </div>
+  </section>
   <section class="group-set">
     <h3>Between songs</h3>
     <p class="say">When a song ends, your model says in one line how the next one follows it: a shared producer, a sample, a scene, a turn in mood.</p>
@@ -534,6 +542,10 @@
     <button id="show-next" aria-label="Next"><svg><use href="#i-next"/></svg></button>
     <button class="show-another" id="show-another">Another scene</button>
   </div>
+  <div class="show-ear" id="show-ear" data-vow-nodrag hidden>
+    <p>Let Volyme hear the room, and this moves with the music. The sound is never recorded or sent anywhere.</p>
+    <button class="pill" id="show-ear-yes">Use the microphone</button><button class="link" id="show-ear-no">Not now</button>
+  </div>
   <button class="show-close" id="show-close" aria-label="Close the show" data-vow-nodrag><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button>
   <i class="show-done" id="show-done" aria-hidden="true"></i>
 </div>
@@ -565,6 +577,7 @@
 <script src="moodmap.js"></script>
 <script src="moments.js"></script>
 <script src="eq.js"></script>
+<script src="ear.js"></script>
 <script src="vu.js"></script>
 <script src="murmur.js"></script>
 <script src="show.js"></script>

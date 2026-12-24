@@ -18,9 +18,8 @@ notarize() { xcrun notarytool submit "$1" --keychain-profile "$NOTARY_PROFILE" -
 plutil -replace CFBundleShortVersionString -string "$version" "$app/Contents/Info.plist"
 plutil -replace CFBundleVersion -string "$version" "$app/Contents/Info.plist"
 plutil -replace LSMinimumSystemVersion -string 26.0 "$app/Contents/Info.plist"
-for part in "$app/Contents/Resources/up" "$app"; do
-  codesign --force --options runtime --timestamp --sign "$SIGN_ID" "$part"
-done
+codesign --force --options runtime --timestamp --sign "$SIGN_ID" "$app/Contents/Resources/up"
+codesign --force --options runtime --timestamp --entitlements design/microphone.entitlements --sign "$SIGN_ID" "$app"
 codesign --verify --deep --strict "$app"
 
 rm -f Volyme.dmg Volyme-macos-arm64.zip

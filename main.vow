@@ -10,6 +10,9 @@
 // Ollama (its web search needs an ollama.com key). Everything else stays on this computer, and Settings can clear any of it.
 // No accounts or keys for the speakers: they answer anyone on the local network. Set SONOS_HOST to skip the search.
 
+// The page listens to the room so what moves on it moves with the music (ui/ear.js); it may reach nothing else.
+page uses Microphone;
+
 import "upnp";
 import "songs";
 import "moments";

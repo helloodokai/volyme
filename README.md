@@ -32,10 +32,13 @@ from a window or from the menu bar. No account, no sign-in, no cloud: it talks t
 - **Aura strength**: Settings sets how strong the glow behind the cover is, or turns it off.
 - **Media keys**: on a Mac, F7, F8 and F9 (and headphone buttons) go back, play or pause, and skip in the room on screen once a room is playing from Volyme (the Mac sends them to the app that last played sound), and Control Center's Now Playing shows the song and its cover. The volume keys stay with the Mac's own volume; ↑ ↓ turn the speakers up and down.
 - **When a speaker doesn't answer**: every press shows at once; if the speaker didn't take it, the screen goes back to how things are, says which room, and offers to try again.
-- **Keys**: 1, 2 and 3 go to Now playing, Your music and Find, Space plays or pauses, ← and → skip, ↑ and ↓ change the volume, + saves the song and − marks it not for you, N opens the story and P makes more like this, U shows Up next, A asks, Esc goes back.
+- **Keys**: 1, 2 and 3 go to Now playing, Your music and Find, Space plays or pauses, ← and → skip, ↑ and ↓ change the volume, + saves the song and − marks it not for you, N opens the story and P makes more like this, U shows Up next, V opens the show, A asks, Esc goes back.
 - **Updates**: Volyme checks GitHub for a new version once a day and says so with a small note at the top (and a system notification, once). Update installs it; Later skips that version.
 - **Where it's from**: the service playing (Spotify, Apple Music, TuneIn, AirPlay and others) shows quietly beside the room names.
-- **Aura**: a soft glow in the song's colours breathes behind the cover, swelling on the beat. Sonos doesn't share the sound itself, so it's an impression made from the song's tempo, energy and the room's volume, not a measurement.
+- **Moves with the music**: Sonos doesn't share the sound itself, so Volyme can listen for it through your computer's microphone, once you say it may. The glow, the dots round the cover and the show then follow what's really playing: bass, treble and every hit. The sound is turned into a few numbers on the spot and never recorded, kept or sent, and it only listens while music plays with something moving on screen. Without it the glow just sways at the song's tempo.
+- **The show**: V gives the whole window to the song. Your model picks a form and colours for each one (a tide, a city, a murmuration, a galaxy and six more), and thousands of points of light move in it to the sound of the room. A hit lands, then rolls away through the picture.
+- **Shape an evening**: say how it should go ("dinner at 7, then dancing, everyone gone by midnight") and your model draws it as a line, calm to lively across the clock. Drag it anywhere to change it. Your own songs ride the line, with new ones mixed in, and bending it while it plays changes what comes next.
+- **Aura**: a soft glow in the song's colours breathes behind the cover.
 - **Room sound**: bass, treble and loudness for each room. The speaker keeps them, so they hold in every app.
 - **Saved songs**: keep what you like with its album art and notes; export as CSV or text.
 - **Not for me**: the minus beside Save marks a song you dislike: it is dimmed in Heard and left out of playlist and mood map suggestions. Turn on "Play them quietly" in Settings and, when one comes on (on the radio, say), the rooms playing it drop to 5 until the next song.
@@ -108,7 +111,8 @@ Releases are built by GitHub Actions when a `v*` tag is pushed.
 
 Volyme talks to your speakers on the local network. It only reaches the internet for album art,
 Wikipedia pictures of the artist, Apple's music search (album covers for saved songs) and, if you turn
-them on, the model and web search you choose. It has no analytics.
+them on, the model and web search you choose. If you let it use the microphone, the sound never leaves the
+window: it isn't recorded, kept or sent. It has no analytics.
 
 ---
 

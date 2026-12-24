@@ -40,12 +40,12 @@ function flockAt(i, t) {
 // each dot leaves and lands at its own moment, so the flock peels away from the ring
 function ownLoose(i, loose) { return ease01(loose * 1.5 - hush(i + 41) * 0.5); }
 
-// one band of the ring's meter, 0..1: its own rate and phase, so the ring bounces in segments
+// one part of the ring's meter, 0..1: the bass at its foot, up both sides to the treble at the top. Where ear.js
+// hears no music, a slow swell goes round instead.
 function bandLevel(angle, t) {
-  const band = Math.floor((angle / FLOCK_TURN) * 36);
-  const j = hush(band);
-  const bounce = 0.5 + 0.5 * Math.sin(t * (vu.bpm / 60) * (0.65 + j) * FLOCK_TURN + j * FLOCK_TURN);
-  return Math.min(1, bounce * 0.7 + (0.5 + 0.5 * Math.sin(t * 0.6 * FLOCK_TURN + band)) * 0.3);
+  const up = Math.abs(((angle - Math.PI / 2) / Math.PI + 3) % 2 - 1);   // 0 at the top, 1 at the foot
+  if (ear.heard) return ear.bands[Math.min(EAR_BANDS - 1, Math.floor((1 - up) * EAR_BANDS))];
+  return .4 + .3 * Math.sin(angle * 2 + t * vu.bpm / 60 * Math.PI / 4);
 }
 
 // how far into the flock the dots should be now: a lift every 32 beats while a song plays, more for an energetic one
@@ -104,11 +104,11 @@ function drawFlock(now) {
     c.fillStyle = colour;
     flock.seats.forEach((s, i) => {
       if (s.accent !== accentDots) return;
-      const meter = stillVu.matches ? 0 : level * bandLevel(s.angle, t);
-      const sr = (1 + s.depth * 0.09 + meter * 0.06) * breath;
+      const meter = stillVu.matches ? 0 : (ear.heard ? 1 : level) * bandLevel(s.angle, t);
+      const sr = (1 + s.depth * 0.09 + meter * (ear.heard ? .2 : .06)) * breath;
       let x = Math.cos(s.angle) * sr, y = Math.sin(s.angle) * sr;
       const own = ownLoose(i, flock.loose);
-      if (own > 0) { const f = flockAt(i, t); x += (f.x - x) * own; y += (f.y - y) * own; }
+      if (own > 0) { const f = flockAt(i, t), push = 1 + ear.hit * .07 * hush(i + 9); f.x *= push; f.y *= push; x += (f.x - x) * own; y += (f.y - y) * own; }
       const alpha = Math.min(1, ((s.accent ? 0.75 : 0.32) + meter * 0.45) * (1 - own * 0.25) * power);
       const px = x * ring, py = y * ring;
       const far = Math.hypot(px, py), most = far ? room(px / far, py / far) : Infinity;
