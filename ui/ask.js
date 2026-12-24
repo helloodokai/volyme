@@ -5,6 +5,8 @@
 let askStream = 0;
 let asked = null;                   // the last thing asked and what came of it, so "a bit louder" or "older than that" makes sense
 
+// Leaving Find lets go of what was being asked; coming back starts with a clean box
+function leaveAsk() { stopAsking(); askSay(""); $("ask-steps").replaceChildren(); }
 function stopAsking() {
   if (askStream) { vow.stream_stop(askStream).catch(() => {}); askStream = 0; }
   asking(false);
@@ -28,7 +30,7 @@ const findRoom = name => {
   return null;
 };
 
-function askSay(text) { $("ask-said").hidden = !text; $("ask-said").textContent = text; }
+function askSay(text) { $("ask-said").hidden = !text; $("ask-said").textContent = text; $("find-ideas").hidden = Boolean(text); }
 function stepRow(text) {
   const li = el("li", "", text);
   $("ask-steps").append(li);
@@ -44,7 +46,8 @@ async function doStep(s) {
     for (const name of s.rooms.slice(1)) {
       const r = findRoom(name);
       if (isMac(g) || isMac(r)) return "This Mac can't be grouped with Sonos rooms";
-      if (r && groupOf(r.id) !== g) await vow.join(r.host, g.id);
+      if (!r) return `No room called ${name}`;
+      if (groupOf(r.id) !== g && !await vow.join(r.host, g.id)) return noAnswer(name);
     }
     return true;
   }
@@ -54,11 +57,13 @@ async function doStep(s) {
   switch (s.act) {
     case "volume":
       if (evenGroup(g)) setEven(g, s.level);
-      else { r.volume = s.level; hold(`room:${r.id}`); await vow.set_volume(r.host, s.level); }
+      else if (!await setRoom(r, s.level)) return noAnswer(r.name);
       return true;
     case "mute": case "unmute":
       r.muted = s.act === "mute"; hold(`mute:${r.id}`);
-      return vow.set_mute(r.host, r.muted);
+      if (await vow.set_mute(r.host, r.muted)) return true;
+      holds.delete(`mute:${r.id}`);
+      return noAnswer(r.name);
     case "play": return vow.play(g.host);
     case "pause": return vow.pause(g.host);
     case "next": return vow.next(g.host);

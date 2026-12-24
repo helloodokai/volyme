@@ -56,7 +56,7 @@ $("habit-volume").onclick = () => {
     for (const r of g.rooms) {
       const v = usual(r);
       if (v === undefined) continue;
-      r.volume = v; hold(`room:${r.id}`); act(vow.set_volume(r.host, v));
+      setRoom(r, v);
     }
   }
   $("habit-volume").hidden = true;

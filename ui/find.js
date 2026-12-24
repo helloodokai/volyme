@@ -18,7 +18,8 @@ function renderFind() {
   const g = current();
   if ($("find").hidden || !g) return;
   const t = g.track, song = Boolean(t.title) && !isProgramme(t);
-  $("ask-form").hidden = $("find-ideas").hidden = !modelReady;
+  $("ask-form").hidden = !modelReady;
+  $("find-ideas").hidden = !modelReady || !$("ask-said").hidden;       // an answer takes their place
   $("find-need").hidden = modelReady;
   const said = ideas(), sig = said.join("\n");
   if ($("find-ideas").dataset.sig !== sig) {
@@ -41,11 +42,11 @@ function renderFind() {
 onArrive("find", { open: async () => {
   renderFind();
   const s = await vow.ai_settings().catch(() => null);
-  modelReady = !s || Boolean(s.model);
+  modelReady = !s || Boolean(s.connected && s.model);
   renderFind();
   if (modelReady) getReady();
   if (modelReady && matchMedia("(hover: hover)").matches) $("ask-text").focus();
-}, close: stopAsking });
+}, close: leaveAsk });
 
 $("find-need-go").onclick = () => goSettings("set-model");
 $("radio-need").onclick = () => goSettings("set-spotify");

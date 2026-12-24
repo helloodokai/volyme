@@ -119,17 +119,23 @@ function throttle(send) {
   return async function go(...args) {
     if (busy) { next = args; return; }
     busy = true;
-    if (await send(...args).catch(() => false) === false) say(noAnswer(roomsAt(args[0])));
+    if (await send(...args).catch(() => false) === false) { letGoOf(args[0]); say(noAnswer(roomsAt(args[0]))); }
     busy = false;
     if (next) { const a = next; next = null; go(...a); }
   };
+}
+// A volume the speakers didn't take: the page stops holding it and shows their own again
+function letGoOf(hosts) {
+  holds.delete("gvol");
+  for (const r of everyRoom()) if (hosts.split(",").includes(r.host)) holds.delete(`room:${r.id}`);
+  refresh();
 }
 const roomsAt = hosts => everyRoom().filter(r => hosts.split(",").includes(r.host)).map(r => r.name).join(" + ") || "The speaker";
 const sendRoom = throttle((host, v) => vow.set_volume(host, v));
 const sendGroup = throttle((host, v) => vow.set_group_volume(host, v));
 
 async function act(promise) {
-  try { await promise; } catch (e) { say("That didn't work. Try again in a moment."); }
+  if (await promise.catch(() => false) === false) say("That didn't work. Try again in a moment.");
   refresh();
 }
 
@@ -531,7 +537,7 @@ function evenOut(g) {
   b.append(svgIcon("#i-even"), el("span", "", "Even out"));
   b.onclick = e => {
     e.stopPropagation();
-    for (const r of g.rooms) { r.volume = to; hold(`room:${r.id}`); act(vow.set_volume(r.host, to)); }
+    for (const r of g.rooms) setRoom(r, to);
     roomsDrawn = "";
     render();
   };
@@ -1313,7 +1319,14 @@ function quietDown(h) {
     for (const r of g.rooms) if (r.volume > QUIET) setRoom(r, QUIET);
   }
 }
-function setRoom(r, v) { r.volume = v; hold(`room:${r.id}`); act(vow.set_volume(r.host, v)); }
+// Sets one room's volume; false when the speaker didn't take it
+async function setRoom(r, v) {
+  r.volume = v;
+  hold(`room:${r.id}`);
+  const ok = await vow.set_volume(r.host, v).catch(() => false) !== false;
+  if (!ok) { letGoOf(r.host); say(noAnswer(r.name)); }
+  return ok;
+}
 function showTurnDown() {
   for (const b of document.querySelectorAll("#turn-down button")) b.setAttribute("aria-checked", String((b.dataset.on === "1") === turnDown));
 }
