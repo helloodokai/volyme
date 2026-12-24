@@ -78,10 +78,18 @@ async function doStep(s) {
     }
     case "radio": {
       if (!radioReady()) return "Add your Spotify key in Settings first";
-      const r = await radioStart(g, s.seed);
+      const by = s.name ? await vow.artist_songs(s.name) : { picks: [], error: "" };
+      if (by.error) return by.error;                             // not a station of other people's songs
+      const r = await radioStart(g, s.seed, { open: by.picks.slice(0, 3) });
       return r === true ? true : r;
     }
-    case "songs": {
+    case "artist": case "songs": {
+      if (s.act === "artist") {
+        if (!radioReady()) return "Add your Spotify key in Settings first";
+        const by = await vow.artist_songs(s.name);
+        if (by.error) return by.error;
+        s.songs = by.picks;
+      }
       await inOrder(g);
       const p = await vow.play_songs(g.host, g.id, songJson(s.songs));
       if (!p.error) s.songs = thatPlay(asSent(s.songs, p));
@@ -96,7 +104,7 @@ function stepWords(s) {
   return {
     volume: `${s.room} to ${s.level}`, mute: `Mute ${s.room}`, unmute: `Unmute ${s.room}`, play: `Play in ${s.room}`, pause: `Pause ${s.room}`,
     next: `Next in ${s.room}`, previous: `Back in ${s.room}`, group: `Play ${s.rooms.join(", ")} together`, ungroup: `${s.room} on its own`,
-    favourite: `${s.name} in ${s.room}`, songs: `In ${s.room}: ${songs}`, radio: `Radio in ${s.room}: ${s.seed}`,
+    favourite: `${s.name} in ${s.room}`, artist: `${s.name} in ${s.room}${s.songs.length ? `: ${songs}` : ""}`, songs: `In ${s.room}: ${songs}`, radio: `Radio in ${s.room}: ${s.seed}`,
   }[s.act] || s.act;
 }
 
@@ -135,7 +143,7 @@ async function ask(request) {
     let r;
     try { r = await doStep(step); } catch (e) { r = String(e.message || e); }
     mark(r === true);
-    if (step.act === "songs") $("ask-steps").lastChild.textContent = stepWords(step);      // as Spotify has them
+    if (step.songs.length) $("ask-steps").lastChild.textContent = stepWords(step);      // as Spotify has them
     if (r !== true) $("ask-steps").lastChild.append(el("span", "why", typeof r === "string" ? ` · ${r}` : " · did not go through"));
     if (step.act === "group" || step.act === "ungroup") { await wait(1200); await refresh(); }
   }

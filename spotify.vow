@@ -42,6 +42,36 @@ pub fn spotify_pick(answer: str, title: str, artist: str) -> Pick uses Alloc
     return best;
 }
 
+// A page of ten of an artist's songs, from the from-th.
+pub fn artist_search_url(artist: str, from: i64) -> str uses Alloc
+  example artist_search_url("Daft Punk", 10) == "https://api.spotify.com/v1/search?type=track&limit=10&offset=10&q=artist%3ADaft%20Punk"
+{
+    return f"https://api.spotify.com/v1/search?type=track&limit=10&offset={from}&q={url_encode(f"artist:{artist}")}";
+}
+
+// The songs in search answers that artist is on, in order, each once: another act the search threw in is left out,
+// and so is a second pressing of a song.
+pub fn songs_by(answers: List[str], artist: str) -> List[Pick] uses Alloc
+  example songs_by(list_of(["{\"tracks\":{\"items\":[{\"id\":\"a\",\"name\":\"I Feel Love\",\"artists\":[{\"name\":\"Donna Summer\"}]},{\"id\":\"b\",\"name\":\"NY Excuse\",\"artists\":[{\"name\":\"Soulwax\"}]}]}}", "{\"tracks\":{\"items\":[{\"id\":\"c\",\"name\":\"NY Excuse - Remastered\",\"artists\":[{\"name\":\"Soulwax\"}]}]}}"]), "soulwax").len == 1
+  example songs_by(list_of(["{\"tracks\":{\"items\":[{\"id\":\"b\",\"name\":\"Go\",\"artists\":[{\"name\":\"X\"},{\"name\":\"PSB\"}]}]}}"]), "PSB")[0].artist == "X"
+  example songs_by(list_of(["oops"]), "PSB").len == 0
+{
+    var out = list(Pick);
+    for answer in answers {
+        for i in 0..json_len(answer, "tracks.items") {
+            let at = f"tracks.items.{i}";
+            let p = Pick { id: json_str(answer, f"{at}.id", ""), title: json_str(answer, f"{at}.name", ""), artist: json_str(answer, f"{at}.artists.0.name", ""), };
+            var keep = false;
+            for j in 0..json_len(answer, f"{at}.artists") {
+                if same_artist(artist, json_str(answer, f"{at}.artists.{j}.name", "")) { keep = true; }
+            }
+            for had in out { if same_title(had.title, p.title) { keep = false; } }
+            if keep and p.id.len > 0 { out.push(p); }
+        }
+    }
+    return out;
+}
+
 // Spotify's account number on this household's Sonos (the sn in its track addresses), from any Spotify address
 // Sonos shows; "" if there is none to read.
 pub fn spotify_sn(xml: str) -> str uses Alloc

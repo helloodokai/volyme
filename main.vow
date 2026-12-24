@@ -750,7 +750,7 @@ pub fn queue_songs(host: str, coordinator: str, songs: str, keep: i64) -> Played
 fn not_played(why: str) -> Played uses Alloc { return Played { queued: 0, missing: 0, error: f"{why}", songs: list(Pick), }; }
 
 // Songs looked for on Spotify, in order; a pick's id is "" where Spotify doesn't have it. error is why none could be.
-struct Found { picks: List[Pick], error: str, }
+pub struct Found { picks: List[Pick], error: str, }
 
 // Songs found on Spotify before, by the song_key they were asked for with: a song is only ever searched for once,
 // which keeps well under Spotify's limit on how often an app may ask. Each line is the title and artist asked for,
@@ -818,6 +818,29 @@ fn find_songs(songs: str, token: str) -> Found uses Env, Fs, Clock, Net("api.spo
     }
     keep_ids(learnt);
     return Found { picks: out, error: "", };
+}
+
+// Up to twenty songs an artist is on, from Spotify's catalogue: a model asked for them makes some up.
+pub fn artist_songs(artist: str) -> Found uses Env, Fs, Clock, Secret, Net("accounts.spotify.com", "api.spotify.com") timeout 10
+  requires artist.trim().len > 0
+{
+    let rest = spotify_rest_left();
+    if rest > 0 { return Found { picks: list(Pick), error: spotify_trouble(429, rest), }; }
+    let token = spotify_token();
+    if token.len == 0 { return Found { picks: list(Pick), error: "Add your Spotify key in Settings first", }; }
+    var asks = list(HttpRequest);
+    for page in 0..2 { asks.push(HttpRequest { method: "GET", url: artist_search_url(artist, page * 10), headers: list_of([f"Authorization: Bearer {token}"]), body: "", }); }
+    let found = http_all(asks);
+    if not found[0].ok { return Found { picks: list(Pick), error: refused_words(found[0]), }; }
+    var answers = list(str);
+    for f in found { answers.push(f.body); }
+    let picks = songs_by(answers, artist);
+    if picks.len == 0 { return Found { picks: picks, error: f"Spotify has nothing by {artist}", }; }
+    let before = found_before();
+    var learnt = "";
+    for p in picks { if not before.has(song_key(p.title, p.artist)) { learnt = f"{learnt}{id_line(p.title, p.artist, p)}"; } }
+    keep_ids(learnt);                              // so playing them asks nothing more
+    return Found { picks: picks, error: "", };
 }
 
 // Adds songs to the end of a group's queue. start: the queue is empty and the music starts with the first of them,

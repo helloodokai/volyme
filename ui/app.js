@@ -758,7 +758,7 @@ function renderSaved() {
     read.onclick = () => openNotes({ title: x.title, artist: x.artist, album: x.album, source: x.source, art: "" }, false);
     const tune = el("button", "act", "Radio");
     tune.hidden = !radioReady();
-    tune.onclick = () => { radioStart(current(), x.artist ? `${x.title} by ${x.artist}` : x.title, { first: { title: x.title, artist: x.artist } }); };
+    tune.onclick = () => { radioStart(current(), x.artist ? `${x.title} by ${x.artist}` : x.title, { open: [{ title: x.title, artist: x.artist }] }); };
     const drop = el("button", "drop", "Remove");
     drop.onclick = () => act(vow.remove_song(i).then(l => { savedSongs = l; render(); }));
     row.append(what, where, likeButton(x), serviceLinks(x), read, tune, drop);

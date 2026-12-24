@@ -8,9 +8,9 @@ import "taste";
 
 // What a step can do: room is a room's name as Volyme shows it; rooms are for group.
 pub fn ask_acts() -> List[str] uses Alloc
-  example ask_acts().len == 12
+  example ask_acts().len == 13
 {
-    return list_of(["volume", "mute", "unmute", "play", "pause", "next", "previous", "group", "ungroup", "favourite", "songs", "radio"]);
+    return list_of(["volume", "mute", "unmute", "play", "pause", "next", "previous", "group", "ungroup", "favourite", "artist", "songs", "radio"]);
 }
 
 pub struct Step {
@@ -18,7 +18,7 @@ pub struct Step {
     room: str,
     rooms: List[str],            // group: the rooms to play together, the first leading
     level: i64,                  // volume: 0 to 100
-    name: str,                   // favourite: its name as listed
+    name: str,                   // favourite: its name as listed; artist: who to play; radio: the artist it is for, or ""
     songs: List[PlaylistSong],   // songs: what to play, in order
     seed: str,                   // radio: what the station starts from, in words ("early Bonobo, but warmer")
 }
@@ -26,7 +26,7 @@ pub struct Step {
 pub struct Plan { say: str, steps: List[Step], }
 
 pub fn ask_system() -> str {
-    return "You control a home's Sonos speakers for its owner, through Volyme. Answer with one JSON object and nothing else, no markdown: {\"say\": \"one short sentence telling them what you are doing\", \"steps\": [...]}. Each step is one of: {\"do\": \"volume\", \"room\": R, \"level\": 0-100}, {\"do\": \"mute\", \"room\": R}, {\"do\": \"unmute\", \"room\": R}, {\"do\": \"play\", \"room\": R}, {\"do\": \"pause\", \"room\": R}, {\"do\": \"next\", \"room\": R}, {\"do\": \"previous\", \"room\": R}, {\"do\": \"group\", \"rooms\": [R, ...]} (the first room leads; the others join it), {\"do\": \"ungroup\", \"room\": R}, {\"do\": \"favourite\", \"room\": R, \"name\": a favourite's exact name}, {\"do\": \"songs\", \"room\": R, \"songs\": [{\"title\": T, \"artist\": A}, ...]} (up to 20 real songs, in the order to play), {\"do\": \"radio\", \"room\": R, \"seed\": what the station starts from, in a few words} (a station that keeps going, steered by what they skip and keep; use it when they ask for radio or for music to keep on playing). R is a room's exact name. A step on a room acts on its whole group. Use only these steps and only the rooms and favourites listed. \"Turn it down\" means about 8 lower, \"up\" about 8 higher; never go above 70 unless asked. For music to fit a mood, prefer songs the owner saved or played that fit, then songs like them that you are sure exist. If you cannot do what is asked, say so in say and give no steps.";
+    return "You control a home's Sonos speakers for its owner, through Volyme. Answer with one JSON object and nothing else, no markdown: {\"say\": \"one short sentence telling them what you are doing\", \"steps\": [...]}. Each step is one of: {\"do\": \"volume\", \"room\": R, \"level\": 0-100}, {\"do\": \"mute\", \"room\": R}, {\"do\": \"unmute\", \"room\": R}, {\"do\": \"play\", \"room\": R}, {\"do\": \"pause\", \"room\": R}, {\"do\": \"next\", \"room\": R}, {\"do\": \"previous\", \"room\": R}, {\"do\": \"group\", \"rooms\": [R, ...]} (the first room leads; the others join it), {\"do\": \"ungroup\", \"room\": R}, {\"do\": \"favourite\", \"room\": R, \"name\": a favourite's exact name}, {\"do\": \"artist\", \"room\": R, \"name\": the artist or band} (plays that artist's own songs, which Volyme looks up; always use this, never songs, when they ask for an artist or say only an artist's name), {\"do\": \"songs\", \"room\": R, \"songs\": [{\"title\": T, \"artist\": A}, ...]} (up to 20 real songs, in the order to play), {\"do\": \"radio\", \"room\": R, \"seed\": what the station starts from, in a few words, \"name\": the artist it is for, if they named one} (a station that keeps going, steered by what they skip and keep; use it only when they ask for radio, for music like an artist or song, or for music to keep on playing). R is a room's exact name. A step on a room acts on its whole group. Use only these steps and only the rooms and favourites listed. \"Turn it down\" means about 8 lower, \"up\" about 8 higher; never go above 70 unless asked. For music to fit a mood, prefer songs the owner saved or played that fit, then songs like them that you are sure exist. If you cannot do what is asked, say so in say and give no steps.";
 }
 
 // The request with everything the model needs to act on it.
@@ -63,6 +63,8 @@ pub fn ask_plan(answer: str) -> Plan uses Alloc
   example ask_plan("{\"say\": \"Ok\", \"steps\": [{\"do\": \"favourite\", \"room\": \"Den\"}]}").steps.len == 0
   example ask_plan("{\"say\": \"Ok\", \"steps\": [{\"do\": \"radio\", \"room\": \"Den\", \"seed\": \"early Bonobo\"}]}").steps[0].seed == "early Bonobo"
   example ask_plan("{\"say\": \"Ok\", \"steps\": [{\"do\": \"radio\", \"room\": \"Den\"}]}").steps.len == 0
+  example ask_plan("{\"say\": \"Ok\", \"steps\": [{\"do\": \"artist\", \"room\": \"Den\", \"name\": \"Soulwax\"}]}").steps[0].name == "Soulwax"
+  example ask_plan("{\"say\": \"Ok\", \"steps\": [{\"do\": \"artist\", \"room\": \"Den\"}]}").steps.len == 0
   example ask_plan("I can't").say == "I can't"
   example ask_plan("{\"say\": \"Tur").say == ""
 {
@@ -92,7 +94,7 @@ pub fn ask_plan(answer: str) -> Plan uses Alloc
         var ok = known_act(act);
         if act == "group" { ok = ok and rooms.len >= 2; } else { ok = ok and room.len > 0; }
         if act == "volume" { ok = ok and level >= 0; }
-        if act == "favourite" { ok = ok and name.len > 0; }
+        if act == "favourite" or act == "artist" { ok = ok and name.len > 0; }
         let seed = json_str(j, f"{at}.seed", "").trim();
         if act == "songs" { ok = ok and songs.len > 0; }
         if act == "radio" { ok = ok and seed.len > 0; }

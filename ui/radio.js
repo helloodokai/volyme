@@ -58,7 +58,7 @@ async function radioBatch() {
 function radioSent(songs, r) {
   const sent = asSent(songs, r), names = list => list.map(({ title, artist }) => ({ title, artist })), plays = names(thatPlay(sent));
   radio.line.push(...plays);
-  radio.had.push(...plays);
+  radio.had.push(...plays.filter(s => !radioHad(s)));
   radio.lost.push(...names(sent.filter(s => s.lost)));
 }
 
@@ -70,13 +70,17 @@ function radioSay(text, linger) {
   renderAir();
 }
 
-// Starts a station in group g. seed is what it starts from, in words. first: a song to play first (a saved song);
+// Songs set among others: the first of them leads, and the rest come back every few songs
+const weave = (some, others) => { const step = Math.ceil(others.length / Math.max(1, some.length)); return [...some.flatMap((s, i) => [s, ...others.slice(i * step, (i + 1) * step)]), ...(some.length ? [] : others)]; };
+
+// Starts a station in group g. seed is what it starts from, in words. open: songs that must be in it, one of them
+// first (a saved song, or some by the artist it is for);
 // keep: the song playing now carries on and the station follows it.
-async function radioStart(g, seed, { first = null, keep = false } = {}) {
+async function radioStart(g, seed, { open = [], keep = false } = {}) {
   if (!g || radioBusy) return "Radio is busy";
   radio = { ...radioFresh(), on: true, group: g.id, seed };
   if (keep && g.track.title) radio.had.push({ title: g.track.title, artist: g.track.artist });
-  if (first) radio.had.push(first);
+  radio.had.push(...open);
   radioKeep();
   radioBusy = true;
   radioSay("Tuning in…");
@@ -84,7 +88,7 @@ async function radioStart(g, seed, { first = null, keep = false } = {}) {
     const top = await vow.spotify_top_tracks().catch(() => ({ songs: [] }));
     radio.top = top.songs || [];
     const batch = await radioBatch();
-    const songs = first ? [first, ...batch] : batch;
+    const songs = weave(open.map(({ title, artist }) => ({ title, artist })), batch);
     let r;
     await inOrder(g);
     const at = keep ? await queueSpot(g) : -1;
