@@ -1,5 +1,5 @@
-// The menu bar popover: what each group is playing, play, pause and skip, its volume, and each room's own volume
-// and mute folded under it. The full window does the rest.
+// The menu bar popover: what each group is playing, play, pause and skip, and its volume. Folded under it: each
+// room's own volume and mute, which rooms play together, and a few things to play. The full window does the rest.
 const $ = id => document.getElementById(id);
 let speaker = "";
 const art = new Map();             // url -> data: URL, or a promise of one
@@ -94,20 +94,107 @@ function mute(r, holder) {
 // Every room's mute, in the footer
 function syncAll() { muteLabel($("mute-all"), house.flatMap(g => g.rooms), "every room"); }
 
-function roomRow(r) {
+// One line over the footer, for what didn't happen
+let saidTimer = 0;
+function say(text) {
+  $("said").textContent = text;
+  $("said").hidden = false;
+  clearTimeout(saidTimer);
+  saidTimer = setTimeout(() => { $("said").hidden = true; }, 5000);
+}
+const whoIs = g => g.rooms.map(r => r.name).join(" + ");
+// Sends a change (false, or a failure, means the speaker didn't take it), then asks the speakers how they are
+async function tell(who, sent, undo = () => {}) {
+  const ok = await Promise.resolve(sent).catch(() => false) !== false;
+  if (!ok) { undo(); say(`${who} didn't answer.`); draw(); }
+  refresh();
+}
+
+// ---------- things to play: the sets your model lined up (the window keeps them), then what you started lately ----------
+
+let recents = [];
+const starting = new Map();        // group id -> { name, was, until }: what was picked, until its song is on
+const songOf = t => `${t.title}\n${t.artist}`;
+async function loadRecents() { recents = await vow.started().catch(() => []) || []; draw(); }
+
+function lineUp(g) {
+  let sets = [];
+  try {
+    const kept = JSON.parse(localStorage.getItem("volyme.ready") || "null");
+    const d = new Date(), h = d.getHours(), part = h < 5 || h >= 22 ? "night" : h < 12 ? "morning" : h < 17 ? "afternoon" : "evening";
+    const two = n => String(n).padStart(2, "0");
+    if (kept && kept.key.endsWith(`|${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}|${part}`)) sets = kept.sets;
+  } catch (_) { /* none kept */ }
+  const fromSets = sets.map(s => ({ name: s.name, tip: s.why, play: async () => {
+    if (g.shuffle && g.id !== "mac") await vow.set_play_mode(g.host, false, g.repeat).catch(() => false);   // the order is the set's own
+    return (await vow.play_songs(g.host, g.id, JSON.stringify(s.songs))).error;
+  } }));
+  const again = recents.filter(r => r.kind === "spotify" || g.id !== "mac").map(r => ({ name: r.name, tip: "", play: () => playAgain(g, r) }));
+  return [...fromSets, ...again].slice(0, 6);
+}
+
+// "" once it plays, else why not
+async function playAgain(g, r) {
+  if (r.kind === "spotify") return vow.play_spotify_list(g.host, g.id, r.id, r.name);
+  const f = (await vow.favorites(speaker)).find(x => x.title === r.id);
+  if (!f) return `${r.name} isn't in your Sonos favourites any more.`;
+  return await vow.play_favorite(g.host, g.id, f.index) ? "" : `${whoIs(g)} didn't answer.`;
+}
+
+async function start(g, item) {
+  const mark = { name: item.name, was: songOf(g.track), until: Infinity };
+  starting.set(g.id, mark);
+  draw();
+  const why = await Promise.resolve(item.play()).catch(() => `${whoIs(g)} didn't answer.`);
+  if (starting.get(g.id) !== mark) return;
+  if (why) { starting.delete(g.id); say(why); draw(); } else mark.until = Date.now() + 6000;
+  refresh();
+}
+
+function lineUpRow(g) {
+  const row = el("div", "lineup");
+  for (const item of lineUp(g)) {
+    const b = el("button", "chip", item.name);
+    if (item.tip) b.dataset.tip = item.tip;
+    b.setAttribute("aria-label", `Play ${item.name} in ${whoIs(g)}`);
+    b.onclick = () => start(g, item);
+    row.append(b);
+  }
+  return row;
+}
+
+// ---------- playing together ----------
+
+const onItsOwn = g => g.id === "mac";                                  // this Mac can't join Sonos rooms
+const others = g => onItsOwn(g) ? [] : house.filter(x => x !== g && !onItsOwn(x)).flatMap(x => x.rooms);
+function joinRow(g) {
+  const row = el("div", "joins");
+  for (const r of others(g)) {
+    const b = el("button", "chip join", `+ ${r.name}`);
+    b.setAttribute("aria-label", `Play ${whoIs(g)} in ${r.name} too`);
+    b.onclick = () => { b.classList.add("busy"); tell(r.name, vow.join(r.host, g.id), () => b.classList.remove("busy")); };
+    row.append(b);
+  }
+  return row;
+}
+
+function roomRow(r, grouped) {
   const row = el("div", "room" + (r.muted ? " muted" : ""));
   row.dataset.id = r.id;
   const num = el("span", "num", String(r.volume));
   row.append(el("span", "name", r.name),
     slider(r.volume, `${r.name} volume`, v => { num.textContent = v; hold(`room:${r.id}`, v); vow.set_volume(r.host, v); }),
     num, mute(r, row));
+  if (grouped) row.append(button("icon-btn part", `${r.name} on its own`, icon("x"), () => { row.classList.add("busy"); tell(r.name, vow.leave(r.host), () => row.classList.remove("busy")); }));
   return row;
 }
 
 function card(g) {
   const on = playing(g), solo = g.rooms.length === 1;
-  const rows = solo ? [] : g.rooms.map(roomRow);
-  const box = el("div", "group" + (on ? " playing" : "") + (open.has(g.id) && !solo ? " open" : "") + (solo && g.rooms[0].muted ? " muted" : ""));
+  const rows = solo ? [] : g.rooms.map(r => roomRow(r, true));
+  const soon = starting.get(g.id), quiet = !g.track.title && !g.track.source && !soon;
+  const folds = !solo || others(g).length > 0 || (!quiet && lineUp(g).length > 0);
+  const box = el("div", "group" + (on ? " playing" : "") + (open.has(g.id) && folds ? " open" : "") + (soon ? " starting" : "") + (solo && g.rooms[0].muted ? " muted" : ""));
   box.dataset.id = g.id;
   const cover = el("div", "cover");
   const data = coverOf(g.track);
@@ -117,7 +204,7 @@ function card(g) {
   const bars = el("span", "bars");
   bars.append(el("i"), el("i"), el("i"));
   rooms.append(el("span", "", g.rooms.map(r => r.name).join(" + ")), bars);
-  const what = [g.track.title || g.track.source, g.track.artist].filter(Boolean).join(" · ");
+  const what = soon ? (soon.name ? `Starting ${soon.name}…` : g.track.title) : [g.track.title || g.track.source, g.track.artist].filter(Boolean).join(" · ");
   text.append(rooms, el("p", "track", what || "Nothing playing"));
 
   const transport = el("div", "transport");
@@ -125,28 +212,35 @@ function card(g) {
     const now = !playing(g);
     g.state = now ? "PLAYING" : "PAUSED_PLAYBACK";
     hold(`state:${g.id}`, g.state);
-    (now ? vow.play(g.host) : vow.pause(g.host)).catch(() => {});
     draw();
+    tell(whoIs(g), now ? vow.play(g.host) : vow.pause(g.host), () => { g.state = now ? "PAUSED_PLAYBACK" : "PLAYING"; holds.delete(`state:${g.id}`); });
     const b = $("groups").querySelector(`[data-id="${g.id}"] .play`);
     if (b) b.classList.add("flip");
   });
-  transport.append(button("", "Previous", icon("prev"), () => vow.previous(g.host).finally(refresh)), play,
-                   button("", "Next", icon("next"), () => vow.next(g.host).finally(refresh)));
+  const skip = way => {
+    starting.set(g.id, { name: "", was: songOf(g.track), until: Date.now() + 5000 });
+    draw();
+    tell(whoIs(g), vow[way](g.host), () => starting.delete(g.id));
+  };
+  if (!quiet) transport.append(button("", "Previous", icon("prev"), () => skip("previous")), play, button("", "Next", icon("next"), () => skip("next")));
 
   const level = el("div", "level");
   const num = el("span", "num", String(g.volume));
   level.append(slider(g.volume, `${g.rooms.map(r => r.name).join(" and ")} volume`, v => {
     num.textContent = v; hold(`group:${g.id}`, v); vow.set_group_volume(g.host, v);
   }), num);
-  if (solo) level.append(mute(g.rooms[0], box));
-  else {
-    const more = button("icon-btn more", "Each room", icon("chevron"), () => {
+  if (folds) {
+    const more = button("icon-btn more", solo ? "More" : "Each room", icon("chevron"), () => {
       if (open.has(g.id)) open.delete(g.id); else open.add(g.id);
       localStorage.setItem("menubar-open", JSON.stringify([...open]));
       box.classList.toggle("open", open.has(g.id));
       more.setAttribute("aria-expanded", String(open.has(g.id)));
     });
     more.setAttribute("aria-expanded", String(open.has(g.id)));
+    level.append(more);
+  }
+  if (solo) level.append(mute(g.rooms[0], box));
+  else {
     const all = el("button", "icon-btn mute gmute");
     all.innerHTML = MUTE_ICON;
     muteLabel(all, g.rooms, "this group");
@@ -161,12 +255,15 @@ function card(g) {
       drawn.set(g.id, shows(g));                                    // changed in place: no need to draw it again
       syncAll();
     };
-    level.append(more, all);
+    level.append(all);
   }
   box.append(cover, text, transport, level);
-  if (!solo) {
+  if (quiet && lineUp(g).length) box.append(lineUpRow(g));            // nothing on: what to play is right there
+  if (folds) {
     const fold = el("div", "fold"), inner = el("div");
     inner.append(...rows);
+    if (others(g).length) inner.append(joinRow(g));
+    if (!quiet && lineUp(g).length) inner.append(lineUpRow(g));
     fold.append(inner);
     box.append(fold);
   }
@@ -175,7 +272,7 @@ function card(g) {
 
 // What a card shows; a card whose answer has not changed is not drawn again (so nothing under the pointer jumps)
 const shows = g => JSON.stringify([g.state, g.track.title, g.track.artist, g.track.source, coverOf(g.track).length, g.volume,
-  g.rooms.map(r => [r.id, r.name, r.volume, r.muted])]);
+  g.rooms.map(r => [r.id, r.name, r.volume, r.muted]), starting.get(g.id)?.name, others(g).map(r => r.name), lineUp(g).map(x => x.name)]);
 
 function draw() {
   if (!house.length) return;
@@ -215,6 +312,10 @@ async function refresh() {
     }
   }
   house = h.groups;
+  for (const [id, s] of starting) {
+    const g = house.find(x => x.id === id);
+    if (!g || (g.track.title && songOf(g.track) !== s.was) || Date.now() > s.until) starting.delete(id);
+  }
   draw();
 }
 
@@ -226,6 +327,7 @@ function remembered() { try { return localStorage.getItem("speaker") || ""; } ca
 let lookedAt = 0;
 async function findSonos() {
   let host = remembered();
+  if (!host && !await vow.welcomed().catch(() => true)) return;       // the window says why first, then macOS asks
   if (!host && Date.now() - lookedAt > 60000) {
     lookedAt = Date.now();
     host = await vow.discover().catch(() => "");
@@ -235,6 +337,7 @@ async function findSonos() {
 
 async function tick() {
   if (document.hidden) return;
+  loadRecents();
   if (speaker) refresh();
   if (onSonos()) return;
   await findSonos();
@@ -245,7 +348,11 @@ async function connect() {
   await findSonos();
   if (!speaker && await vow.has_mac().catch(() => false)) speaker = "mac";
   if (speaker) refresh();
-  else $("groups").replaceChildren(el("p", "note", "No speakers found on this network"));
+  else {
+    const offline = await vow.network_trouble().catch(() => "") === "offline";
+    $("groups").replaceChildren(el("p", "note", offline ? "This computer isn't on a network." : await vow.welcomed().catch(() => true) ? "No speakers found. Still looking." : "Open Volyme to find your speakers."));
+  }
+  loadRecents();
   setInterval(tick, 3000);
   document.addEventListener("visibilitychange", tick);   // fresh as it opens
 }

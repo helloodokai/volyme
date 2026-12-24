@@ -710,7 +710,7 @@ function renderLibrary() {
 function playFavourite(f) {
   const g = current();
   if (isMac(g)) { say("Sonos favourites need a Sonos room. Pick one below."); return; }
-  start(g, f.title, () => orNoAnswer(g, vow.play_favorite(g.host, g.id, f.index)));
+  noteStarted("favourite", f.title, f.title, "", start(g, f.title, () => orNoAnswer(g, vow.play_favorite(g.host, g.id, f.index))));
 }
 
 // ---------- saved songs: a dated list, newest first on screen ----------

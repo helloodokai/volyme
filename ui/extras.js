@@ -276,7 +276,7 @@ function renderSpotifyLists() {
     else if (l.art) { c.classList.add("waiting"); Promise.resolve(art.get(l.art)).then(d => { c.classList.remove("waiting"); c.style.backgroundImage = d ? `url("${d}")` : `url("${madeCover(l.name, "Playlist")}")`; }); }
     else c.style.backgroundImage = `url("${madeCover(l.name, "Playlist")}")`;
     b.append(c, el("div", "name", l.name), el("div", "sub", `${l.count} song${l.count === 1 ? "" : "s"}`));
-    b.onclick = () => { const g = current(); if (!g) return; start(g, l.name, () => vow.play_spotify_list(g.host, g.id, l.id, l.name)); };
+    b.onclick = () => { const g = current(); if (!g) return; noteStarted("spotify", l.id, l.name, l.art, start(g, l.name, () => vow.play_spotify_list(g.host, g.id, l.id, l.name))); };
     return b;
   }));
 }

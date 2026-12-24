@@ -63,6 +63,9 @@ async function playList(g, name, songs) {
 }
 const orNoAnswer = (g, sent) => sent.then(ok => ok ? "" : noAnswer(whoIs(g)));
 
+// Once it plays, the menu bar offers it again (recents.vow)
+const noteStarted = (kind, id, name, art, started) => started.then(why => { if (!why) vow.note_started(kind, id, name, art || "").catch(() => {}); });
+
 // The song has changed, or it is the same one again: no longer starting (app.js calls this with each new house)
 function started(h) {
   for (const [id, s] of starting) {

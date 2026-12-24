@@ -5,7 +5,7 @@
         --accent: AccentColor; }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; background: transparent; }
-body { display: grid; grid-template-rows: 1fr auto; -webkit-user-select: none; user-select: none; cursor: default; }
+body { display: grid; grid-template-rows: 1fr auto auto; -webkit-user-select: none; user-select: none; cursor: default; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: default; }
 p { margin: 0; }
 svg { width: 1em; height: 1em; fill: currentColor; display: block; }
@@ -78,7 +78,28 @@ input[type=range]:active::-webkit-slider-thumb { transform: scale(1.15); }
 .fold > div { overflow: hidden; display: grid; gap: 2px; }
 .room { display: grid; grid-template-columns: 76px minmax(0, 1fr) 24px 24px; gap: 8px; align-items: center; padding: 2px 0 2px 2px; font-size: 12px; }
 .room:first-child { margin-top: 4px; padding-top: 8px; border-top: .5px solid var(--line); }
-.room .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .8; }
+.room .name { grid-column: 1; grid-row: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .8; }
+
+.part { grid-column: 1; grid-row: 1; justify-self: end; width: 20px; height: 20px; opacity: 0; } .part svg { width: 11px; height: 11px; }
+.room:hover .name { margin-right: 20px; }
+.room:hover .part, .part:focus-visible { opacity: .6; } .part:hover { opacity: 1; }
+.busy { opacity: .45; pointer-events: none; }
+
+/* chips: a few things to play, and the rooms that can join in */
+.lineup, .joins { display: flex; flex-wrap: wrap; gap: 5px; }
+/* one row; more slide in from the side */
+.lineup { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); padding-right: 22px; }
+.lineup::-webkit-scrollbar { display: none; }
+.lineup .chip { flex: none; max-width: 150px; }
+.group > .lineup { grid-column: 1 / -1; padding-top: 2px; }
+.fold .joins, .fold .lineup { padding-block: 7px 2px; padding-left: 2px; }
+.chip { max-width: 100%; padding: 4px 10px; border-radius: 999px; font-size: 12px; background: color-mix(in srgb, currentColor 9%, transparent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: background .15s, transform .15s var(--ease); }
+.chip:hover { background: color-mix(in srgb, currentColor 16%, transparent); }
+.chip:active { transform: scale(.95); }
+.chip.join { background: none; box-shadow: inset 0 0 0 1px var(--line); }
+.starting .cover, .starting .track { animation: wait .9s ease-in-out infinite alternate; }
+@keyframes wait { to { opacity: .3; } }
+#said { padding: 8px 14px; font-size: 12px; border-top: .5px solid var(--line); }
 
 footer { border-top: .5px solid var(--line); padding: 6px 8px; display: flex; align-items: center; gap: 4px; }
 #mute-all { flex: none; width: 30px; height: 30px; margin-left: 2px; }
@@ -89,6 +110,6 @@ footer { border-top: .5px solid var(--line); padding: 6px 8px; display: flex; al
 #open:hover .go { transform: translateX(2px); opacity: .8; }
 
 @media (prefers-reduced-motion: reduce) {
-  .playing .bars i, .pulse, .transport .play.flip svg { animation: none; }
+  .starting .cover, .starting .track, .playing .bars i, .pulse, .transport .play.flip svg { animation: none; }
   .fold, .more svg, .cover { transition-duration: .01s; }
 }
