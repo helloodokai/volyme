@@ -30,6 +30,15 @@ pub fn deezer_pick(search: str, artist: str) -> str uses Alloc
     return "";
 }
 
+// Whether an answer from Deezer is one: asked too often, it says so in an answer that looks fine.
+pub fn deezer_said(body: str) -> bool uses Alloc
+  example deezer_said("{\"data\": []}")
+  example not deezer_said("{\"error\": {\"code\": 4, \"message\": \"Quota limit exceeded\"}}")
+  example not deezer_said("")
+{
+    return body.len > 0 and (not json_has(body, "error") or json_i64(body, "error.code", 0) == 800);     // 800: no such song
+}
+
 // The facts as JSON: {"bpm": whole beats a minute or 0 when unmeasured, "tags": [up to three genres], "year": "1998" or ""}.
 pub fn facts_from(track: str, album: str) -> str uses Alloc
   example json_i64(facts_from("{\"bpm\":154.3,\"release_date\":\"1998-04-20\"}", "{}"), "bpm", 0) == 154
@@ -80,7 +89,7 @@ pub fn card_with_facts(card: str, facts: str) -> str uses Alloc
     return f"{c[0..c.len - 1]}, \"facts\": {facts.trim()}}}";
 }
 
-fn facts_join(items: List[str], sep: str) -> str uses Alloc
+pub fn facts_join(items: List[str], sep: str) -> str uses Alloc
   example facts_join(list_of(["a", "b"]), "; ") == "a; b"
 {
     var out = "";

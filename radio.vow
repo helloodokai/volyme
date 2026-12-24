@@ -1,17 +1,23 @@
+import "answer";
+import "facts";
 import "match";
 import "playlist";
 
-// Radio: a station that keeps going. The page keeps the station as JSON and asks for the next few songs as
-// the queue runs low; each ask carries what the station has played, what you skipped and what you kept, so it
-// steers as you listen. The model names the songs; Spotify finds them. Pure.
+// Keep playing: one song after another for as long as you like, held to what you asked for. Each time one is needed the
+// model names a few artists who belong, each with a song. A small model knows who made what kind of music but makes up
+// titles, so the songs themselves come from Spotify: the one named if it is real, else others of theirs. Then the
+// model, shown what Deezer measured of them, picks the one that belongs and follows best, or says none does, and is
+// asked again. Pure: main.vow does the asking and the looking up, ui/radio.js keeps the queue two songs ahead.
 //
 // The station, as the page sends it:
-//   {"seed": "Swimming With Whales by Purrple Cat", "had": [{"title", "artist"}, ...] every song it has queued,
+//   {"seed": "dusty 90s trip hop", "typed": true if those are your own words (they may name an artist),
+//    "had": [{"title", "artist"}, ...] every song it has queued, "refused": [...] suggested but didn't belong,
+//    "lost": ["name", ...] artists Spotify doesn't have,
 //    "skipped": [...], "kept": [...], "nudges": ["calmer", ...], "mix": "familiar" | "mixed" | "adventurous",
 //    "top": [...] your most played on Spotify lately, if you are signed in}
 
-pub const RADIO_BATCH: i64 = 10;
-
+pub const RADIO_IDEAS: i64 = 6;
+const ARTIST_REST: i64 = 8;                        // songs before an artist may come round again
 fn songs_at(station: str, path: str, most: i64) -> List[PlaylistSong] uses Alloc
   example songs_at("{\"had\": [{\"title\": \"A\", \"artist\": \"X\"}, {\"title\": \"\"}]}", "had", 10).len == 1
   example songs_at("{\"had\": [{\"title\": \"A\"}, {\"title\": \"B\"}, {\"title\": \"C\"}]}", "had", 2)[0].title == "B"
@@ -43,11 +49,11 @@ fn lines_of(head: str, songs: List[PlaylistSong]) -> str uses Alloc
 pub fn radio_mix_words(mix: str) -> str uses Alloc
   example radio_mix_words("familiar").contains("already know")
   example radio_mix_words("adventurous").contains("never heard")
-  example radio_mix_words("").contains("half")
+  example radio_mix_words("").contains("new to me")
 {
     if mix == "familiar" { return "Lean on what I already know and love: my favourite artists and their close neighbours, with only the odd new name."; }
     if mix == "adventurous" { return "Take me somewhere new: mostly artists I have probably never heard, still true to the station's feel, with at most a couple I know."; }
-    return "Mix it: about half from artists I know, half from artists new to me.";
+    return "Mix artists I know with artists new to me, about half and half as it goes on.";
 }
 
 pub fn radio_nudge_words(nudge: str) -> str uses Alloc
@@ -64,30 +70,169 @@ pub fn radio_nudge_words(nudge: str) -> str uses Alloc
 }
 
 pub fn radio_system() -> str {
-    return "You are the DJ of one listener's personal radio station, with deep, wide taste. Each song follows on naturally from the one before; the station keeps its feel while it slowly explores. You only name songs that really exist, with their correct artist.";
+    return "You are a DJ choosing songs one at a time for one listener, with deep, wide taste. You are held to what they asked for: song after song, it is still exactly that. You only name songs that really exist, with their correct artist.";
 }
 
-// What to ask for the next n songs of the station.
-pub fn radio_prompt(station: str, n: i64) -> str uses Alloc
-  requires n > 0
-  example radio_prompt("{\"seed\": \"Go by PSB\"}", 10).starts_with("My radio station started from Go by PSB. Choose its next 10 songs.")
-  example radio_prompt("{\"seed\": \"x\", \"had\": [{\"title\": \"A\", \"artist\": \"X\"}]}", 10).contains("never repeat these):\n- A by X")
-  example radio_prompt("{\"seed\": \"x\", \"skipped\": [{\"title\": \"S\", \"artist\": \"Y\"}]}", 10).contains("fewer like them:\n- S by Y")
-  example radio_prompt("{\"seed\": \"x\", \"nudges\": [\"calmer\", \"deeper\"]}", 10).contains("From now on, go calmer and softer than before; and deeper cuts")
-  example radio_prompt("{\"seed\": \"x\"}", 10).ends_with("No numbers, no headings, nothing else.")
+fn names_at(station: str, path: str, most: i64) -> List[str] uses Alloc
+  example names_at("{\"lost\": [\"A\", \"B\", \"C\"]}", "lost", 2)[0] == "B"
 {
-    var s = f"My radio station started from {json_str(station, "seed", "a song I like").trim()}. Choose its next {n} songs. {radio_mix_words(json_str(station, "mix", ""))}";
+    var out = list(str);
+    let n = json_len(station, path);
+    for i in 0..n { if i + most >= n { out.push(json_str(station, f"{path}.{i}", "")); } }
+    return out;
+}
+
+fn song_words(p: PlaylistSong) -> str uses Alloc
+  example song_words(PlaylistSong { title: "Go", artist: "", }) == "Go"
+{
+    if p.artist.len == 0 { return f"{p.title}"; }
+    return f"{p.title} by {p.artist}";
+}
+
+// The artists who have just been on, and so rest.
+fn resting(station: str) -> List[str] uses Alloc
+  example resting("{\"had\": [{\"title\": \"A\", \"artist\": \"X\"}, {\"title\": \"B\", \"artist\": \"X\"}, {\"title\": \"C\"}]}").len == 1
+{
+    var out = list(str);
+    for p in songs_at(station, "had", ARTIST_REST) {
+        var there = p.artist.len == 0;
+        for a in out { if a == p.artist { there = true; } }
+        if not there { out.push(p.artist); }
+    }
+    return out;
+}
+
+// What to ask for songs that could come next. lately: heard in the last day, so not again.
+pub fn radio_prompt(station: str, lately: List[PlaylistSong], n: i64) -> str uses Alloc
+  requires n > 0
+  example radio_prompt("{\"seed\": \"dub\"}", list(PlaylistSong), 6).starts_with("I asked for: dub. It keeps playing until I stop it. Name 6 artists")
+  example radio_prompt("{\"seed\": \"x\", \"had\": [{\"title\": \"A\", \"artist\": \"X\"}]}", list(PlaylistSong), 6).contains("never again):\n- A by X")
+  example radio_prompt("{\"seed\": \"x\", \"had\": [{\"title\": \"A\", \"artist\": \"X\"}]}", list(PlaylistSong), 6).contains("Nothing by X:")
+  example radio_prompt("{\"seed\": \"x\", \"skipped\": [{\"title\": \"S\", \"artist\": \"Y\"}]}", list(PlaylistSong), 6).contains("fewer like them:\n- S by Y")
+  example radio_prompt("{\"seed\": \"x\", \"refused\": [{\"title\": \"S\", \"artist\": \"Y\"}]}", list(PlaylistSong), 6).contains("not what I asked for:\n- S by Y")
+  example radio_prompt("{\"seed\": \"x\", \"nudges\": [\"calmer\", \"deeper\"]}", list(PlaylistSong), 6).contains("From now on, go calmer and softer than before; and deeper cuts")
+  example radio_prompt("{\"seed\": \"x\"}", list_of([PlaylistSong { title: "L", artist: "Z", }]), 6).contains("last day, so not these:\n- L by Z")
+  example radio_prompt("{\"seed\": \"x\", \"typed\": true}", list(PlaylistSong), 6).contains("By: ")
+  example not radio_prompt("{\"seed\": \"x\"}", list(PlaylistSong), 6).contains("By: ")
+{
+    let seed = json_str(station, "seed", "songs I like").trim();
+    var s = f"I asked for: {seed}. It keeps playing until I stop it. Name {n} artists who belong in it, any one of whom could come next, each with one of their songs. {radio_mix_words(json_str(station, "mix", ""))}";
     var said = "";
     for i in 0..json_len(station, "nudges") {
         let w = radio_nudge_words(json_str(station, f"nudges.{i}", ""));
         if w.len > 0 and said.len > 0 { said = f"{said}; and {w}"; } else if w.len > 0 { said = w; }
     }
     if said.len > 0 { s = f"{s} From now on, go {said}."; }
-    s = f"{s}{lines_of("Already played or queued (never repeat these)", songs_at(station, "had", 60))}";
+    s = f"{s}{lines_of("Played or queued already, oldest first (never again)", songs_at(station, "had", 60))}";
+    s = f"{s}{lines_of("I heard these in the last day, so not these", lately)}";
+    s = f"{s}{lines_of("You suggested these, but they are not what I asked for", songs_at(station, "refused", 20))}";
     s = f"{s}{lines_of("I skipped these soon after they started, so fewer like them", songs_at(station, "skipped", 20))}";
     s = f"{s}{lines_of("I saved or liked these while listening, so more like them", songs_at(station, "kept", 20))}";
     s = f"{s}{lines_of("My most played on Spotify lately, for a sense of my taste (not a list to play back)", songs_at(station, "top", 30))}";
-    return f"{s}\n\nUse many artists: no more than one song by any artist in these {n}, and none by the artists of the last five songs played. Name only songs you are sure exist, with their real artist. Reply with only the songs, one per line, as: Title | Artist. No numbers, no headings, nothing else.";
+    s = f"{s}\n\nEvery one must belong in what I asked for ({seed}), judged by that and not by the last few songs. Name {n} different real artists you know well for exactly this, and keep moving on to others as it goes.";
+    let rest = resting(station);
+    if rest.len > 0 { s = f"{s} Nothing by {facts_join(rest, ", ")}: they were just on."; }
+    let lost = names_at(station, "lost", 30);
+    if lost.len > 0 { s = f"{s} Nothing by {facts_join(lost, ", ")}: Spotify doesn't have them."; }
+    s = f"{s} Reply with only the songs, one per line, as: Title | Artist. No numbers, no headings, nothing else.";
+    if json_bool(station, "typed", false) { s = f"{s} One exception: if what I asked for has the name of an artist or band in it, put this line first, before the songs: By: that name. A style, mood, place or decade is not an artist."; }
+    return s;
+}
+
+// The artist the answer says was asked for by name, or "". Only one whose name is there in what was asked.
+pub fn radio_by(answer: str, seed: str) -> str uses Alloc
+  example radio_by("By: Soulwax\nA | X", "soulwax please") == "Soulwax"
+  example radio_by("By: Portishead\nA | X", "dusty trip hop") == ""
+  example radio_by("A | X", "Soulwax") == ""
+{
+    for line in answer.lines() {
+        let l = line.trim();
+        if l.starts_with("By:") {
+            let name = l[3..l.len].trim();
+            if name.len > 0 and same_words(name, seed) { return f"{name}"; }
+        }
+    }
+    return "";
+}
+
+// A song Spotify has that could come next, with what Deezer knows of it (facts.vow).
+pub struct Candidate { title: str, artist: str, facts: str, }
+
+fn measured(facts: str) -> str uses Alloc
+  example measured("{\"bpm\": 90, \"tags\": [\"Dub\"], \"year\": \"1994\"}") == " (90 BPM; Dub; 1994)"
+  example measured("{\"bpm\": 0, \"tags\": [], \"year\": \"\"}") == ""
+  example measured("") == ""
+{
+    var parts = list(str);
+    if json_i64(facts, "bpm", 0) > 0 { parts.push(f"{json_i64(facts, "bpm", 0)} BPM"); }
+    for i in 0..json_len(facts, "tags") { parts.push(json_str(facts, f"tags.{i}", "")); }
+    let year = json_str(facts, "year", "");
+    if year.len > 0 { parts.push(year); }
+    if parts.len == 0 { return ""; }
+    return f" ({facts_join(parts, "; ")})";
+}
+
+// What to ask to choose among them. before: the song they would follow (title "" when there is none).
+// must: one has to be chosen, as the music would stop otherwise.
+pub fn choose_prompt(station: str, before: Candidate, songs: List[Candidate], must: bool) -> str uses Alloc
+  requires songs.len > 0
+  example choose_prompt("{\"seed\": \"dub\"}", Candidate { title: "A", artist: "X", facts: "", }, list_of([Candidate { title: "B", artist: "Y", facts: "{\"bpm\": 90}", }]), false).contains("It would follow A by X.\n\n1. B by Y (90 BPM)")
+  example choose_prompt("{\"seed\": \"dub\"}", Candidate { title: "", artist: "", facts: "", }, list_of([Candidate { title: "B", artist: "Y", facts: "", }]), false).contains("It opens the set.")
+  example not choose_prompt("{\"seed\": \"dub\"}", Candidate { title: "", artist: "", facts: "", }, list_of([Candidate { title: "B", artist: "Y", facts: "", }]), false).contains("nearest")
+  example choose_prompt("{\"seed\": \"dub\"}", Candidate { title: "", artist: "", facts: "", }, list_of([Candidate { title: "B", artist: "Y", facts: "", }]), true).contains("nearest")
+{
+    let seed = json_str(station, "seed", "songs I like").trim();
+    var s = f"I asked for: {seed}. Choose the next song.";
+    var said = "";
+    for i in 0..json_len(station, "nudges") {
+        let w = radio_nudge_words(json_str(station, f"nudges.{i}", ""));
+        if w.len > 0 { said = f"{said} I also want it {w}."; }
+    }
+    s = f"{s}{said}";
+    if before.title.len > 0 { s = f"{s} It would follow {song_words(PlaylistSong { title: before.title, artist: before.artist, })}{measured(before.facts)}.\n"; }
+    else { s = f"{s} It opens the set.\n"; }
+    for i in 0..songs.len { s = f"{s}\n{i + 1}. {song_words(PlaylistSong { title: songs[i].title, artist: songs[i].artist, })}{measured(songs[i].facts)}"; }
+    s = f"{s}\n\nWhat is in brackets is looked up: the genre can be too broad, and the year that of a reissue.\n\nReply with three lines only.\nBelongs: the numbers of those that someone who asked for {seed} would agree belong, or 0 if not one of them does";
+    if must { s = f"{s} (then give the nearest)"; }
+    return f"{s}\nNext: the number of the one among them that follows on best, close in tempo (half or double counts as the same) and energy with no jolt\nWhy: what makes it right here, in at most 12 words about how it sounds, without its name, any numbers or the word BPM";
+}
+
+// The model's choice: which of the songs (from 0), or -1 for none of them, and why in a few words. One it did not
+// say belongs is no choice, unless there has to be one (must).
+pub struct Choice { at: i64, why: str, }
+
+pub fn choice_from(answer: str, n: i64, must: bool) -> Choice uses Alloc
+  example choice_from("Belongs: 1, 2\nNext: 2\nWhy: Same slow swing.", 3, false).at == 1
+  example choice_from("Belongs: 1, 2\nNext: 2\nWhy: Same slow swing.", 3, false).why == "Same slow swing"
+  example choice_from("Belongs: 1, 2\nNext: 3\nWhy: Nothing like it", 3, false).at == -1
+  example choice_from("Belongs: 12\nNext: 2\nWhy: x", 12, false).at == -1
+  example choice_from("Belongs: 0\nNext: 3\nWhy: Nearest", 3, true).at == 2
+  example choice_from("Belongs: 0\nNext: 0\nWhy: none", 3, false).at == -1
+  example choice_from("Belongs: 1\nNext: 7\nWhy: what", 7, false).at == -1
+  example choice_from("**Belongs:** 1, 3\n**Next:** 1.\nWhy: Dusty drums", 3, false).at == 0
+  example choice_from("Next: 3", 3, false).at == -1
+  example choice_from("sorry", 3, true).at == -1
+{
+    var fits = " ";
+    var at = -1;
+    var why = "";
+    for line in answer.lines() {
+        let l = line.replace("*", "").trim();
+        if l.starts_with("Belongs:") { fits = f" {l[8..l.len].replace(",", " ").replace(".", " ")} "; }
+        if l.starts_with("Why:") { why = one_line(l[4..l.len].trim(), 110); }
+        if l.starts_with("Next:") {
+            let said = l[5..l.len].trim();
+            var i = 0;
+            while i < said.len and said[i] >= 48u8 and said[i] <= 57u8 { i += 1; }
+            if i > 0 and i < 3 {
+                let k = parse_i64(said[0..i], 0);
+                if k >= 1 and k <= n and (must or fits.contains(f" {k} ")) { at = k - 1; }
+            }
+        }
+    }
+    if at < 0 { why = ""; }
+    if why.ends_with(".") { why = why[0..why.len - 1]; }
+    return Choice { at: at, why: f"{why}", };
 }
 
 fn same_pick(a: PlaylistSong, b: PlaylistSong) -> bool uses Alloc
@@ -96,25 +241,54 @@ fn same_pick(a: PlaylistSong, b: PlaylistSong) -> bool uses Alloc
     return same_title(a.title, b.title) and same_artist(a.artist, b.artist);
 }
 
-// The songs in the model's answer, without any the station has had, any repeated, or any in avoid; up to n.
-pub fn radio_picks(answer: str, station: str, avoid: List[PlaylistSong], n: i64) -> List[PlaylistSong] uses Alloc
-  example radio_picks("A | X\nB | Y\nA | X\nC | Z", "{}", list(PlaylistSong), 10).len == 3
-  example radio_picks("A | X\nB | Y", "{\"had\": [{\"title\": \"a\", \"artist\": \"x\"}]}", list(PlaylistSong), 10)[0].title == "B"
-  example radio_picks("A | X\nB | Y", "{}", list_of([PlaylistSong { title: "B", artist: "Y", }]), 10).len == 1
-  example radio_picks("A | X\nB | Y\nC | Z", "{}", list(PlaylistSong), 2).len == 2
-  example radio_picks("Here you go:\nA | X", "{}", list(PlaylistSong), 10).len == 1
+// The artists the answer names, each once with the song it gives, but none who were just on, and none Spotify doesn't
+// have; up to n.
+pub fn radio_artists(answer: str, station: str, n: i64) -> List[PlaylistSong] uses Alloc
+  example radio_artists("A | X\nB | Y\nC | x\nD | Z", "{}", 10).len == 3
+  example radio_artists("A | X\nB | Y", "{\"had\": [{\"title\": \"Z\", \"artist\": \"x\"}]}", 10)[0].artist == "Y"
+  example radio_artists("A | X\nB | Y", "{\"lost\": [\"X\"]}", 10).len == 1
+  example radio_artists("A | X\nB | Y\nC | Z", "{}", 2).len == 2
+  example radio_artists("A | X — wait, excluded\nB | Y", "{}", 10).len == 1
+  example radio_artists("Here you go:\nA | X\nB |", "{}", 10).len == 1
 {
-    let had = songs_at(station, "had", 100000);
     var out = list(PlaylistSong);
+    let rest = resting(station);
+    let lost = names_at(station, "lost", 100000);
     for line in answer.lines() {
         if out.len >= n { break; }
         let p = playlist_line(line);
-        if p.title.len == 0 { continue; }
+        if p.title.len == 0 or p.artist.len == 0 or p.artist.contains("—") { continue; }     // "X — wait, X was just on"
+        var seen = false;
+        for a in rest { if same_artist(a, p.artist) { seen = true; } }
+        for a in lost { if same_artist(a, p.artist) { seen = true; } }
+        for x in out { if same_artist(x.artist, p.artist) { seen = true; } }
+        if not seen { out.push(p); }
+    }
+    return out;
+}
+
+// Which of an artist's real songs to offer: the one the model named if it is among them, else the first two; none
+// the station has had or turned down, and none in avoid.
+pub fn radio_offer(named: str, theirs: List[PlaylistSong], station: str, avoid: List[PlaylistSong]) -> List[PlaylistSong] uses Alloc
+  example radio_offer("B", list_of([PlaylistSong { title: "A", artist: "X", }, PlaylistSong { title: "B - Remastered", artist: "X", }]), "{}", list(PlaylistSong)).len == 1
+  example radio_offer("B", list_of([PlaylistSong { title: "A", artist: "X", }, PlaylistSong { title: "B", artist: "X", }]), "{}", list(PlaylistSong))[0].title == "B"
+  example radio_offer("Made up", list_of([PlaylistSong { title: "A", artist: "X", }, PlaylistSong { title: "B", artist: "X", }, PlaylistSong { title: "C", artist: "X", }]), "{}", list(PlaylistSong)).len == 2
+  example radio_offer("A", list_of([PlaylistSong { title: "A", artist: "X", }, PlaylistSong { title: "B", artist: "X", }]), "{\"had\": [{\"title\": \"a - Remastered\", \"artist\": \"x\"}]}", list(PlaylistSong))[0].title == "B"
+  example radio_offer("A", list_of([PlaylistSong { title: "A", artist: "X", }]), "{\"refused\": [{\"title\": \"A\", \"artist\": \"X\"}]}", list(PlaylistSong)).len == 0
+  example radio_offer("A", list_of([PlaylistSong { title: "A", artist: "X", }]), "{}", list_of([PlaylistSong { title: "A", artist: "X", }])).len == 0
+{
+    let had = songs_at(station, "had", 100000);
+    let refused = songs_at(station, "refused", 100000);
+    var out = list(PlaylistSong);
+    for p in theirs {
         var seen = false;
         for x in had { if same_pick(x, p) { seen = true; } }
+        for x in refused { if same_pick(x, p) { seen = true; } }
         for x in avoid { if same_pick(x, p) { seen = true; } }
         for x in out { if same_pick(x, p) { seen = true; } }
-        if not seen { out.push(p); }
+        if seen { continue; }
+        if same_title(named, p.title) { return list_of([p]); }
+        if out.len < 2 { out.push(p); }
     }
     return out;
 }

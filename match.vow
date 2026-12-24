@@ -112,3 +112,14 @@ pub fn same_artist(a: str, b: str) -> bool uses Alloc
     }
     return a.trim() == b.trim();
 }
+
+// Whether a text has a name in it, word for word.
+pub fn same_words(name: str, text: str) -> bool uses Alloc
+  example same_words("Air", "something like Air")
+  example same_words("Daft Punk", "daft punk!")
+  example not same_words("Air", "airy pop")
+  example not same_words("?", "anything")
+{
+    let n = plain(name);
+    return n.len > 0 and f" {plain(text)} ".contains(f" {n} ");
+}

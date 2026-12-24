@@ -1,4 +1,4 @@
-/* Find: the one place for "what should I play?". Say it in your own words (ask.js), carry on from the song playing
+/* Find: the one place for "what should I play?". Say it in your own words (ask.js), name a style and let it run, carry on from the song playing
    (radio.js, playlist.js), or go by feel (glance.js). Whatever is missing for one of them says so here, with the
    button that puts it right. */
 
@@ -31,10 +31,13 @@ function renderFind() {
     }));
   }
   const tuned = radio.on && radio.group === g.id;
-  $("find-song").textContent = tuned ? `Radio is on, from ${radio.seed}` : song ? [t.title, t.artist].filter(Boolean).join(" · ") : "Play a song first, and it can start from there.";
-  $("radio-open").hidden = !song && !tuned || !radioReady();
-  $("radio-open").textContent = tuned ? "Stop radio" : "Start radio";
-  $("radio-need").hidden = !song || radioReady();
+  $("find-song").textContent = song ? [t.title, t.artist].filter(Boolean).join(" · ") : "Play a song first, and it can start from there.";
+  $("radio-open").hidden = !song || tuned || !radioReady();
+  $("keep-form").hidden = tuned || !radioReady() || !modelReady;
+  $("keep-said").hidden = !tuned && radioReady();
+  $("keep-said").textContent = tuned ? `${radio.seed} · ${radioSaid || nextWords()}` : "One song after another, for as long as you like";
+  $("keep-stop").hidden = !tuned;
+  $("radio-need").hidden = radioReady();
   $("playlist-open").hidden = !song;
   renderGlances();
   renderReady();
@@ -51,6 +54,15 @@ onArrive("find", { open: async () => {
   if (modelReady && matchMedia("(hover: hover)").matches) $("ask-text").focus();
 }, close: leaveAsk });
 
+$("keep-form").onsubmit = async e => {
+  e.preventDefault();
+  const seed = $("keep-text").value.trim(), g = current();
+  if (!seed || !g) return;
+  const why = await radioStart(g, seed, { typed: true });
+  if (why === true) $("keep-text").value = ""; else complain(why);
+};
+$("keep-text").oninput = () => { $("keep-go").disabled = !$("keep-text").value.trim(); };
+$("keep-stop").onclick = radioStop;
 $("find-need-go").onclick = () => goSettings("set-model");
 $("radio-need").onclick = () => goSettings("set-spotify");
 $("like-this").onclick = () => go("find");

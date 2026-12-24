@@ -2054,24 +2054,143 @@ pub fn playlist_songs(title: str, artist: str, answer: str) -> List[PlaylistSong
     return out;
 }
 
-// --- radio: a station that keeps going (radio.vow) ---
+// --- keep playing: one song after another, held to what was asked for (radio.vow) ---
 
-// Starts the model on the station's next songs (read it with stream_poll, then radio_songs). station is the JSON
-// radio.vow describes; error is "connect" or "model" if Settings has no model yet.
-pub fn radio_start(station: str) -> NotesStart uses Proc, Env, Fs(read), Secret, Model {
+// The songs heard since this time yesterday, newest last.
+fn heard_lately(at: str) -> List[PlaylistSong] uses Env, Fs(read)
+  requires at.len >= 16
+{
+    let since = f"{date_add_days(at[0..10], -1)}{at[10..16]}";
+    var out = list(PlaylistSong);
+    for p in collapse_repeats(plays()) {
+        if p.at >= since and not is_programme(p.title, p.artist, p.source) { out.push(PlaylistSong { title: p.title, artist: p.artist, }); }
+    }
+    return out;
+}
+
+// Starts the model on songs that could come next (read it with stream_poll, then radio_found). station is the JSON
+// radio.vow describes, at the time now; error is "connect" or "model" if Settings has no model yet.
+pub fn radio_start(station: str, at: str) -> NotesStart uses Proc, Env, Fs(read), Secret, Model
+  requires at.len >= 16
+{
+    let heard = heard_lately(at);
+    var lately = list(PlaylistSong);
+    for i in 0..heard.len { if i + 40 >= heard.len { lately.push(heard[i]); } }
+    return radio_ask(with_taste(radio_prompt(station, lately, RADIO_IDEAS), taste()));
+}
+
+fn radio_ask(prompt: str) -> NotesStart uses Proc, Env, Fs(read), Secret, Model {
     let s = ai_settings();
     let why = no_model(s);
     if why.len > 0 { return no_notes(why); }
-    let chat = chat_think(chat_model(chat_new(radio_system()), model_spec(s)), s.think);
-    return NotesStart { stream: chat_stream(chat_add(chat, "user", with_taste(radio_prompt(station, RADIO_BATCH), taste()))), cached: "",
-                        error: "", by: written_by(s, false), };
+    let chat = chat_think(chat_model(chat_new(radio_system()), model_spec(s)), false);
+    return NotesStart { stream: chat_stream(chat_add(chat, "user", prompt)), cached: "", error: "", by: written_by(s, false), };
 }
 
-// The songs in the model's answer that are new to the station and not ones you turned down.
-pub fn radio_songs(answer: str, station: str) -> List[PlaylistSong] uses Env, Fs(read) {
-    var bad = list(PlaylistSong);
-    for x in disliked() { bad.push(PlaylistSong { title: x.title, artist: x.artist, }); }
-    return radio_picks(answer, station, bad, RADIO_BATCH);
+// by: the artist asked for by name, or "". songs: those that could come next, named as Spotify names them. lost: those
+// artists it doesn't have. error: why Spotify could not say.
+pub struct Ideas { by: str, songs: List[Candidate], lost: List[str], error: str, }
+
+// Up to ten songs of each artist's, as Spotify has them, kept for a month so it is seldom asked. A page is "" where
+// Spotify could not say.
+fn artist_pages(names: List[str], today: str) -> List[str] uses Env, Fs, Clock, Secret, Net("accounts.spotify.com", "api.spotify.com") timeout 10
+  ensures result.len == names.len
+{
+    var out = list(str);
+    var asks = list(HttpRequest);
+    let rest = spotify_rest_left();
+    let token = if rest > 0 { "" } else { spotify_token() };
+    for a in names {
+        let kept = try_read_file(artist_file(a), "");
+        if kept.len > 0 and json_str(kept, "at", "") >= date_add_days(today, -30) { out.push(kept); continue; }
+        out.push("");
+        if token.len > 0 { asks.push(HttpRequest { method: "GET", url: artist_search_url(a, 0), headers: list_of([f"Authorization: Bearer {token}"]), body: "", }); }
+    }
+    if asks.len == 0 { return out; }
+    let found = http_all(asks);
+    make_dir(f"{cache_dir()}/artists");
+    var at = 0;
+    for i in 0..names.len {
+        if out[i].len > 0 { continue; }
+        let r = found[at];
+        at += 1;
+        if not r.ok { spotify_rest(r); continue; }
+        let picks = songs_by(list_of([r.body]), names[i]);
+        out[i] = f"{{\"at\":{json_quote(today)},\"songs\":{picks_json(picks)}}}";
+        write_file(artist_file(names[i]), out[i]);
+    }
+    return out;
+}
+
+fn artist_file(name: str) -> str uses Env, Alloc { return f"{cache_dir()}/artists/{track_key("", name)}.json"; }
+
+// The real songs that could play next: by artists the model named, new to the station, not turned down or heard in
+// the last day, not by an artist who was just on.
+pub fn radio_found(answer: str, station: str, at: str) -> Ideas
+  requires at.len >= 16
+  uses Env, Fs, Clock, Secret, Net("accounts.spotify.com", "api.spotify.com", "api.deezer.com") timeout 20
+{
+    var avoid = heard_lately(at);
+    for x in disliked() { avoid.push(PlaylistSong { title: x.title, artist: x.artist, }); }
+    let ideas = radio_artists(answer, station, RADIO_IDEAS);
+    let by = radio_by(answer, json_str(station, "seed", ""));
+    var lost = list(str);
+    var there = list(PlaylistSong);
+    var learnt = "";
+    var said = ideas.len == 0;
+    var names = list(str);
+    for p in ideas { names.push(p.artist); }
+    let pages = artist_pages(names, at[0..10]);
+    let before = found_before();
+    for i in 0..ideas.len {
+        if pages[i].len == 0 { continue; }
+        said = true;
+        var theirs = list(PlaylistSong);
+        for k in 0..json_len(pages[i], "songs") {
+            let p = Pick { id: json_str(pages[i], f"songs.{k}.id", ""), title: json_str(pages[i], f"songs.{k}.title", ""), artist: json_str(pages[i], f"songs.{k}.artist", ""), };
+            theirs.push(PlaylistSong { title: p.title, artist: p.artist, });
+            if not before.has(song_key(p.title, p.artist)) { learnt = f"{learnt}{id_line(p.title, p.artist, p)}"; }
+        }
+        if theirs.len == 0 { lost.push(names[i]); }
+        for p in radio_offer(ideas[i].title, theirs, station, avoid) { if there.len < 8 { there.push(p); } }
+    }
+    keep_ids(learnt);                              // so playing one asks nothing more
+    var error = "";
+    if not said { error = refusal(); }
+    let facts = facts_of(there);
+    var songs = list(Candidate);
+    for i in 0..there.len { songs.push(Candidate { title: there[i].title, artist: there[i].artist, facts: facts[i], }); }
+    return Ideas { by: by, songs: songs, lost: lost, error: error, };
+}
+
+// Why Spotify could not say, in words.
+fn refusal() -> str uses Env, Fs, Clock, Secret {
+    let rest = spotify_rest_left();
+    if rest > 0 { return spotify_trouble(429, rest); }
+    return "Couldn't reach Spotify";
+}
+
+// Starts the model choosing among songs (a JSON list of {title, artist, facts}, from radio_found); read it with
+// stream_poll, then radio_choice. title and artist are the song it would follow, "" for none.
+pub fn radio_choose(station: str, title: str, artist: str, songs: str, must: bool) -> NotesStart uses Proc, Env, Fs(read), Secret, Model
+  requires json_len(songs, "") > 0
+{
+    var known = "";
+    if title.len > 0 { known = try_read_file(facts_file(track_key(title, artist)), ""); }
+    var those = list(Candidate);
+    for i in 0..json_len(songs, "") { those.push(Candidate { title: json_str(songs, f"{i}.title", ""), artist: json_str(songs, f"{i}.artist", ""), facts: json_str(songs, f"{i}.facts", ""), }); }
+    return radio_ask(choose_prompt(station, Candidate { title: title, artist: artist, facts: known, }, those, must));
+}
+
+pub fn radio_choice(answer: str, n: i64, must: bool) -> Choice { return choice_from(answer, n, must); }
+
+// Whether songs fade into each other in the group led by host, and changing it. This Mac has no say in Spotify's own.
+pub fn crossfade(host: str) -> bool requires private_ip(host) uses Net timeout 3 {
+    return fades(soap_answer(host, Service.Transport, "GetCrossfadeMode", zero()));
+}
+
+pub fn set_crossfade(host: str, on: bool) -> bool requires private_ip(host) uses Net timeout 3 {
+    return send(host, Service.Transport, "SetCrossfadeMode", f"{zero()}<CrossfadeMode>{one_or_zero(on)}</CrossfadeMode>");
 }
 
 pub struct TopTracks { songs: List[PlaylistSong], error: str, }
@@ -2133,24 +2252,53 @@ pub fn card_start(title: str, artist: str, album: str, source: str) -> NotesStar
 fn song_facts(title: str, artist: str) -> str uses Env, Fs, Net("api.deezer.com") timeout 10
   requires title.len > 0
 {
-    let file = facts_file(track_key(title, artist));
-    let kept = try_read_file(file, "");
-    if kept.len > 0 { return kept; }
-    let search = http_request("GET", deezer_search_url(title, artist), list(str), "");
-    if not search.ok { return ""; }
-    let ids = deezer_pick(search.body, artist).split(" ");
-    var facts = facts_from("{}", "{}");
-    if ids.len == 2 {
-        var asks = list(HttpRequest);
-        asks.push(HttpRequest { method: "GET", url: f"https://api.deezer.com/track/{ids[0]}", headers: list(str), body: "", });
-        asks.push(HttpRequest { method: "GET", url: f"https://api.deezer.com/album/{ids[1]}", headers: list(str), body: "", });
-        let got = http_all(asks);
-        if not got[0].ok { return ""; }
-        facts = facts_from(got[0].body, got[1].body);
+    return facts_of(list_of([PlaylistSong { title: title, artist: artist, }]))[0];
+}
+
+// The same for several songs, side by side: every search at once, then every song and album found.
+fn facts_of(songs: List[PlaylistSong]) -> List[str] uses Env, Fs, Net("api.deezer.com") timeout 10
+  ensures result.len == songs.len
+{
+    var out = list(str);
+    var searches = list(HttpRequest);
+    for p in songs {
+        let kept = try_read_file(facts_file(track_key(p.title, p.artist)), "");
+        out.push(kept);
+        if kept.len == 0 { searches.push(HttpRequest { method: "GET", url: deezer_search_url(p.title, p.artist), headers: list(str), body: "", }); }
     }
+    if searches.len == 0 { return out; }
+    let found = http_all(searches);
+    var asks = list(HttpRequest);                  // the song, then its album, for each search that found one
+    var at = 0;
+    for i in 0..songs.len {
+        if out[i].len > 0 { continue; }
+        let ids = deezer_pick(found[at].body, songs[i].artist).split(" ");
+        if ids.len == 2 {
+            asks.push(HttpRequest { method: "GET", url: f"https://api.deezer.com/track/{ids[0]}", headers: list(str), body: "", });
+            asks.push(HttpRequest { method: "GET", url: f"https://api.deezer.com/album/{ids[1]}", headers: list(str), body: "", });
+        }
+        at += 1;
+    }
+    let got = if asks.len == 0 { list(HttpResponse) } else { http_all(asks) };
     make_dir(f"{cache_dir()}/notes");
-    write_file(file, facts);
-    return facts;
+    at = 0;
+    var k = 0;
+    for i in 0..songs.len {
+        if out[i].len > 0 { continue; }
+        let search = found[at];
+        at += 1;
+        if not search.ok or not deezer_said(search.body) { continue; }
+        var facts = facts_from("{}", "{}");
+        if deezer_pick(search.body, songs[i].artist).split(" ").len == 2 {
+            let there = got[k].ok and deezer_said(got[k].body) and deezer_said(got[k + 1].body);
+            if there { facts = facts_from(got[k].body, got[k + 1].body); }
+            k += 2;
+            if not there { continue; }
+        }
+        write_file(facts_file(track_key(songs[i].title, songs[i].artist)), facts);
+        out[i] = facts;
+    }
+    return out;
 }
 
 // A kept card made before cards carried Deezer's facts, with them added and kept; the card as it is if it has

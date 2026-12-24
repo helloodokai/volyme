@@ -80,7 +80,7 @@ async function doStep(s) {
       if (!radioReady()) return "Add your Spotify key in Settings first";
       const by = s.name ? await vow.artist_songs(s.name) : { picks: [], error: "" };
       if (by.error) return by.error;                             // not a station of other people's songs
-      const r = await radioStart(g, s.seed, { open: by.picks.slice(0, 3) });
+      const r = await radioStart(g, s.seed, { by: s.name, open: mixed(by.picks) });
       return r === true ? true : r;
     }
     case "artist": case "songs": {
@@ -104,7 +104,7 @@ function stepWords(s) {
   return {
     volume: `${s.room} to ${s.level}`, mute: `Mute ${s.room}`, unmute: `Unmute ${s.room}`, play: `Play in ${s.room}`, pause: `Pause ${s.room}`,
     next: `Next in ${s.room}`, previous: `Back in ${s.room}`, group: `Play ${s.rooms.join(", ")} together`, ungroup: `${s.room} on its own`,
-    favourite: `${s.name} in ${s.room}`, artist: `${s.name} in ${s.room}${s.songs.length ? `: ${songs}` : ""}`, songs: `In ${s.room}: ${songs}`, radio: `Radio in ${s.room}: ${s.seed}`,
+    favourite: `${s.name} in ${s.room}`, artist: `${s.name} in ${s.room}${s.songs.length ? `: ${songs}` : ""}`, songs: `In ${s.room}: ${songs}`, radio: `Keep playing in ${s.room}: ${s.seed}`,
   }[s.act] || s.act;
 }
 

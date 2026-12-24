@@ -756,7 +756,7 @@ function renderSaved() {
     const where = el("span", "from", x.source);
     const read = el("button", "act", "Story");
     read.onclick = () => openNotes({ title: x.title, artist: x.artist, album: x.album, source: x.source, art: "" }, false);
-    const tune = el("button", "act", "Radio");
+    const tune = el("button", "act", "Keep playing");
     tune.hidden = !radioReady();
     tune.onclick = () => { radioStart(current(), x.artist ? `${x.title} by ${x.artist}` : x.title, { open: [{ title: x.title, artist: x.artist }] }); };
     const drop = el("button", "drop", "Remove");
@@ -1044,7 +1044,7 @@ async function crossOver(from, to) {
   const why = await (isMac(from) ? vow.mac_to_room(to.host, to.id) : vow.room_to_mac(from.host, playing(from))).catch(() => "The music wouldn't move just now");
   holds.delete("groups");
   if (why) { home = before; focus = from.id; render(); complain(why, () => crossOver(from, to)); }
-  else if (radio.on && radio.group === from.id) { radio.group = to.id; radioKeep(); }
+  else if (radio.on && radio.group === from.id) radioMoved(to);
   refresh();
 }
 

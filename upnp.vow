@@ -476,6 +476,15 @@ pub fn needs_queue(uri: str) -> bool
     return starts_with(uri, "x-rincon-cpcontainer:") or starts_with(uri, "x-rincon-playlist:") or starts_with(uri, "file:///jffs/settings/savedqueues");
 }
 
+// Whether a GetCrossfadeMode answer says songs fade into each other.
+pub fn fades(response: str) -> bool
+  example fades("<u:GetCrossfadeModeResponse><CrossfadeMode>1</CrossfadeMode></u:GetCrossfadeModeResponse>")
+  example not fades("<CrossfadeMode>0</CrossfadeMode>")
+  example not fades("")
+{
+    return tag_text(response, "CrossfadeMode") == "1";
+}
+
 // GetTransportSettings' PlayMode as two switches, and back.
 pub fn mode_shuffle(mode: str) -> bool
   example mode_shuffle("SHUFFLE_NOREPEAT")

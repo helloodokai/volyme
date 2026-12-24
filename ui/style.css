@@ -986,6 +986,12 @@ kbd { font-family: inherit; font-size: 12px; font-weight: 500; line-height: 1; j
 .way { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 14px; align-items: center; padding: 12px 14px 12px 18px; border-radius: 16px; background: rgba(var(--on), .055); min-width: 0; }
 .way h3 { margin: 0; font-size: 14px; grid-column: 1; font-weight: 600; }
 .way p { grid-column: 1; font-size: 12.5px; opacity: .6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.keep-form { grid-column: 1 / 3; display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.keep-form[hidden] { display: none; }
+.keep-form input { flex: 1; min-width: 0; font: inherit; font-size: 14px; color: inherit; background: rgba(var(--on), .07); border: 0; outline: none; border-radius: 10px; padding: 9px 12px; -webkit-user-select: text; user-select: text; }
+.keep-form input:focus { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent); }
+.keep-form input::placeholder { color: rgba(var(--on), .4); }
+.way + .way { margin-top: 10px; }
 .way-acts { grid-column: 2; grid-row: 1 / 3; display: flex; align-items: center; gap: 8px; }
 .way-acts .link { font-size: 12px; }
 @media (prefers-reduced-motion: reduce) { .asking #ask-go, #shape-go { animation: none; } }
@@ -1184,9 +1190,11 @@ body:not([data-screen=now], [data-screen=notes]) .said { bottom: calc(108px + va
 .air button { font-size: 12px; font-weight: 500; opacity: .7; padding: 2px 9px; border-radius: 999px; background: rgba(var(--on), .08); transition: opacity .2s, background .2s; }
 .air button:hover { opacity: 1; background: rgba(var(--on), .14); }
 .air button[aria-pressed="true"] { opacity: 1; background: color-mix(in srgb, var(--accent) 35%, transparent); }
+.air-next { flex-basis: 100%; opacity: .55; }
+.air-next[hidden] { display: none; }
 .air-steer { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; }
 .air-steer[hidden] { display: none; }
-.air-mix { display: inline-flex; gap: 2px; margin-left: 6px; }
+.air-mix { display: inline-flex; gap: 2px; }
 /* nothing playing has no place in the song to show */
 .time.none { visibility: hidden; }
 

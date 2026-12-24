@@ -72,6 +72,17 @@ pub fn songs_by(answers: List[str], artist: str) -> List[Pick] uses Alloc
     return out;
 }
 
+pub fn picks_json(picks: List[Pick]) -> str uses Alloc
+  example picks_json(list_of([Pick { id: "a", title: "Go", artist: "PSB", }])) == "[{\"id\":\"a\",\"title\":\"Go\",\"artist\":\"PSB\"}]"
+{
+    var out = "";
+    for p in picks {
+        if out.len > 0 { out = f"{out},"; }
+        out = f"{out}{{\"id\":{json_quote(p.id)},\"title\":{json_quote(p.title)},\"artist\":{json_quote(p.artist)}}}";
+    }
+    return f"[{out}]";
+}
+
 // Spotify's account number on this household's Sonos (the sn in its track addresses), from any Spotify address
 // Sonos shows; "" if there is none to read.
 pub fn spotify_sn(xml: str) -> str uses Alloc

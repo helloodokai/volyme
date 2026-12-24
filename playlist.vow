@@ -4,6 +4,19 @@ import "match";
 
 pub struct PlaylistSong { title: str, artist: str, }
 
+// Songs as JSON: [{"title", "artist"}, ...].
+pub fn songs_json(songs: List[PlaylistSong]) -> str uses Alloc
+  example songs_json(list_of([PlaylistSong { title: "Go", artist: "PSB", }])) == "[{\"title\":\"Go\",\"artist\":\"PSB\"}]"
+  example songs_json(list(PlaylistSong)) == "[]"
+{
+    var out = "";
+    for x in songs {
+        if out.len > 0 { out = f"{out},"; }
+        out = f"{out}{{\"title\":{json_quote(x.title)},\"artist\":{json_quote(x.artist)}}}";
+    }
+    return f"[{out}]";
+}
+
 pub const PLAYLIST_LEN: i64 = 20;
 
 pub fn playlist_system() -> str {

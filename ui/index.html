@@ -110,9 +110,11 @@
       <div class="air" id="air" hidden data-vow-nodrag>
         <span class="air-text" id="air-text"></span>
         <button id="air-stop">Stop</button>
+        <span class="air-next" id="air-next"></span>
         <span class="air-steer" id="air-steer">
           <button data-nudge="calmer">Calmer</button><button data-nudge="livelier">Livelier</button><button data-nudge="older">Older</button><button data-nudge="newer">Newer</button><button data-nudge="deeper">Deeper cuts</button>
           <span class="air-mix" role="group" aria-label="How much is new to you"><button data-mix="familiar">Familiar</button><button data-mix="mixed">Mixed</button><button data-mix="adventurous">Adventurous</button></span>
+          <button id="air-blend" data-tip="Each song fades into the next">Blend</button>
         </span>
       </div>
       <button class="shape-strip" id="shape-strip" aria-label="Your evening's line" data-vow-nodrag hidden></button>
@@ -467,7 +469,7 @@
       <div class="key-row"><kbd>P</kbd><span>More like this</span></div>
       <div class="key-row"><kbd>U</kbd><span>Up next</span></div>
       <div class="key-row"><kbd>A</kbd><span>Ask for something, in Find</span></div>
-      <div class="key-row"><kbd>R</kbd><span>Radio from this song, or stop it</span></div>
+      <div class="key-row"><kbd>R</kbd><span>Keep playing from this song, or stop</span></div>
       <div class="key-row"><kbd>M</kbd><span>Mute every room</span></div>
       <div class="key-row"><kbd>1 2 3</kbd><span>Now playing, Your music, Find</span></div>
       <div class="key-row"><kbd>Esc</kbd><span>Back to where you were</span></div>
@@ -495,13 +497,24 @@
     <button class="glance" id="shape-open"><span class="glance-pic" id="line-glance"></span><span class="glance-words"><b>Shape an evening</b><span id="line-glance-said"></span></span></button>
   </div>
   <div class="ways" data-vow-nodrag>
+    <section class="way" id="keep">
+      <h3>Keep playing</h3>
+      <form class="keep-form" id="keep-form">
+        <input type="text" id="keep-text" autocomplete="off" spellcheck="false" placeholder="A style, an artist, a mood" aria-label="What to keep playing">
+        <button class="pill" id="keep-go" disabled>Play</button>
+      </form>
+      <p id="keep-said" aria-live="polite"></p>
+      <div class="way-acts">
+        <button class="pill" id="keep-stop">Stop</button>
+        <button class="link" id="radio-need" hidden>Add Spotify for this</button>
+      </div>
+    </section>
     <section class="way">
       <h3>More like this song</h3>
       <p id="find-song"></p>
       <div class="way-acts">
-        <button class="pill" id="radio-open" data-tip="Keeps going from this song  R">Start radio</button>
+        <button class="pill" id="radio-open" data-tip="One song after another, from this one  R">Keep playing from it</button>
         <button class="pill" id="playlist-open" data-tip="Twenty songs that follow it  P">Make a playlist</button>
-        <button class="link" id="radio-need" hidden>Add Spotify for radio</button>
       </div>
     </section>
   </div>
