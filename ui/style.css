@@ -944,11 +944,11 @@ kbd { font-family: inherit; font-size: 12px; font-weight: 500; line-height: 1; j
 .ask-box:focus-within { background: rgba(var(--on), .12); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent); }
 .ask-box input { flex: 1; min-width: 0; font: inherit; font-size: 16px; color: inherit; background: none; border: 0; outline: none; padding: 9px 0; -webkit-user-select: text; user-select: text; }
 .ask-box input::placeholder { color: rgba(var(--on), .4); }
-#ask-go { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: rgba(0, 0, 0, .8); transition: opacity .2s, transform .15s var(--ease), background 1.4s var(--ease); }
-#ask-go svg { width: 17px; height: 17px; stroke-width: 2.4; }
-#ask-go:disabled { background: rgba(var(--on), .1); color: rgba(var(--on), .5); }
-#ask-go:active { transform: scale(.9); }
-.asking #ask-go { animation: ask-wait 1s ease-in-out infinite alternate; }
+#ask-go, #shape-go { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: rgba(0, 0, 0, .8); transition: opacity .2s, transform .15s var(--ease), background 1.4s var(--ease); }
+#ask-go svg, #shape-go svg { width: 17px; height: 17px; stroke-width: 2.4; }
+#ask-go:disabled, #shape-go:disabled { background: rgba(var(--on), .1); color: rgba(var(--on), .5); }
+#ask-go:active, #shape-go:active { transform: scale(.9); }
+.asking #ask-go, #shape-go { animation: ask-wait 1s ease-in-out infinite alternate; }
 @keyframes ask-wait { from { opacity: .35; } to { opacity: 1; } }
 .ideas { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
 .idea { font-size: 12px; padding: 5px 12px; border-radius: 999px; background: rgba(var(--on), .07); opacity: .75; transition: opacity .2s, background .2s, transform .15s var(--ease); }
@@ -958,13 +958,13 @@ kbd { font-family: inherit; font-size: 12px; font-weight: 500; line-height: 1; j
 .link { font: inherit; color: color-mix(in srgb, var(--accent) 60%, white); }
 .link:hover { text-decoration: underline; }
 .ask-answer { text-align: left; }
-.find > .ways { max-width: 860px; display: grid; grid-template-columns: 1.35fr 1fr; gap: 14px; margin-top: 22px; text-align: left; }
+.find > .ways { max-width: 860px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 22px; text-align: left; }
 .way { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 14px; align-items: center; padding: 12px 14px 12px 18px; border-radius: 16px; background: rgba(var(--on), .055); min-width: 0; }
 .way h3 { margin: 0; font-size: 14px; grid-column: 1; font-weight: 600; }
 .way p { grid-column: 1; font-size: 12.5px; opacity: .6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .way-acts { grid-column: 2; grid-row: 1 / 3; display: flex; align-items: center; gap: 8px; }
 .way-acts .link { font-size: 12px; }
-@media (prefers-reduced-motion: reduce) { .asking #ask-go { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .asking #ask-go, #shape-go { animation: none; } }
 @media (max-width: 560px) { .find h2 { font-size: 24px; } .find > .ways { grid-template-columns: 1fr; gap: 10px; } .way { grid-template-columns: 1fr; } .way-acts { grid-column: 1; grid-row: auto; margin-top: 10px; } }
 
 /* the sets lined up: three covers' worth of songs each, a name, and why these */
@@ -1212,3 +1212,33 @@ body:not([data-screen=now], [data-screen=notes]) .said { bottom: calc(108px + va
 }
 @media (prefers-reduced-motion: reduce) { .show { animation: none; } .show.going { transition: none; } }
 .show:not([hidden]) ~ .made { display: none; }
+
+/* ---------- shape an evening (shape.js) ---------- */
+.shape > .ask-box { max-width: 720px; }
+.shape > .ideas { justify-content: flex-start; margin: 12px 0 0; }
+.shape-plot { height: clamp(220px, 44vh, 420px); margin: 10px -30px 0; touch-action: none; }
+.shape-plot svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.shape-plot .line, .shape-strip .line { fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.shape-plot .floor { stroke: rgba(var(--on), .18); }
+.shape-plot .hour { stroke: rgba(var(--on), .06); }
+.shape-plot .tick { font-size: 11px; fill: rgba(var(--on), .5); font-variant-numeric: tabular-nums; }
+.shape-plot .turn-name { font-size: 12.5px; font-weight: 600; fill: rgb(var(--on)); paint-order: stroke; stroke: color-mix(in srgb, var(--base) 80%, transparent); stroke-width: 4px; stroke-linejoin: round; pointer-events: none; }
+.shape-plot .bead { fill: var(--mood); opacity: .55; transition: opacity .3s; }
+.shape-plot .bead.fresh { fill: var(--base); stroke: rgba(var(--on), .55); stroke-width: 1.5; opacity: .8; }
+.shape-plot .bead.sent { opacity: 1; }
+.shape-plot .bead.here { stroke: rgb(var(--on)); stroke-width: 2; opacity: 1; }
+.shape-plot .bead:hover { opacity: 1; }
+.shape-plot .head { stroke: rgba(var(--on), .4); stroke-dasharray: 2 4; }
+.shape-plot .head-dot, .shape-strip .head-dot { fill: rgb(var(--on)); }
+.shape-plot .turn { outline: 0; cursor: grab; }
+.shape-plot .turn .reach { fill: transparent; transition: fill .2s; }
+.shape-plot .turn .knob { fill: rgb(var(--on)); stroke: var(--ink); stroke-width: 3; transition: r .2s var(--ease); }
+.shape-plot .turn:hover .reach, .shape-plot .turn:focus-visible .reach, .shape-plot .turn.held .reach { fill: rgba(var(--on), .14); }
+.shape-plot .turn.held { cursor: grabbing; }
+.shape-acts { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 18px; margin-top: 14px; }
+.shape-acts .pick { margin: 0; }
+.shape-said { flex-basis: 100%; font-size: 12.5px; opacity: .6; min-height: 1.45em; }
+.shape-strip { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 6px 12px 6px 8px; border-radius: 12px; font-size: 12px; opacity: .85; transition: opacity .2s, background .2s; text-align: left; }
+.shape-strip:hover, .shape-strip:focus-visible { opacity: 1; background: rgba(var(--on), .08); }
+.shape-strip svg { width: 132px; height: 26px; flex: none; }
+.shape-strip span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

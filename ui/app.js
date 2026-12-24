@@ -155,6 +155,7 @@ function render() {
   if (typeof mediaSync === "function") mediaSync();   // mediakeys.js
   if (typeof habitSync === "function") habitSync();   // habits.js
   if (typeof djSync === "function") djSync();         // dj.js
+  if (typeof shapeFollows === "function") shapeFollows();  // shape.js
   if (typeof showFollows === "function") showFollows();   // show.js
   if (typeof radioSync === "function") radioSync();   // radio.js
   renderFind();

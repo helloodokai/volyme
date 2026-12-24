@@ -55,10 +55,12 @@ const nearest = () => placed().sort((x, y) => dist(x, mm.spot) - dist(y, mm.spot
 const asTrack = s => ({ title: s.title, artist: s.artist, album: s.album, source: s.source, art: "" });
 const moodOf = s => readable(s.card.colour) || "var(--accent)";
 
+const withCards = list => list.map(s => { let card = null; try { card = s.card ? JSON.parse(s.card) : null; } catch (_) {} return { ...s, card }; });
+
 async function openMoodMap() {
   over("moodmap");
   const [list, heard] = await Promise.all([vow.mood_songs().catch(() => []), vow.history("", 12).catch(() => [])]);
-  mm.songs = list.map(s => { let card = null; try { card = s.card ? JSON.parse(s.card) : null; } catch (_) {} return { ...s, card }; });
+  mm.songs = withCards(list);
   mm.trail = heard;
   const g = current();
   mm.playing = g ? key(g.track) : "";

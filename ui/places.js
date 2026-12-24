@@ -4,7 +4,7 @@
    trail is that way: the place's screen first, then what was opened over it; empty on Now playing. */
 
 const TABS = [["library", "Playlists"], ["saved", "Saved"], ["heard", "Heard"], ["stats", "Listening"], ["moments", "Notes"]];
-const OVER = { rooms: "Rooms", upnext: "Up next", notes: "The story", playlist: "More like this", moodmap: "Mood map" };
+const OVER = { rooms: "Rooms", upnext: "Up next", notes: "The story", playlist: "More like this", moodmap: "Mood map", shape: "Shape an evening" };
 const overlays = [...TABS.map(([id]) => id), "find", "settings", ...Object.keys(OVER)];
 const screens = {};                // id -> { open, close }: what a screen does on arriving, and on being left
 let trail = [];

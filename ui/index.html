@@ -115,6 +115,7 @@
           <span class="air-mix" role="group" aria-label="How much is new to you"><button data-mix="familiar">Familiar</button><button data-mix="mixed">Mixed</button><button data-mix="adventurous">Adventurous</button></span>
         </span>
       </div>
+      <button class="shape-strip" id="shape-strip" aria-label="Your evening's line" data-vow-nodrag hidden></button>
       <div class="habit" id="habit" hidden data-vow-nodrag>
         <span id="habit-text"></span>
         <button id="habit-volume" hidden></button>
@@ -228,6 +229,29 @@
 </div>
 
 <div class="eq-panel" id="eq" role="dialog" aria-label="Room sound" data-vow-nodrag hidden></div>
+
+<div class="library shape" id="shape" data-vow-drag hidden>
+  <div class="library-head">
+    <h2 id="shape-name">Shape an evening</h2>
+    <span id="shape-when"></span>
+  </div>
+  <form class="ask-box" id="shape-ask" data-vow-nodrag>
+    <input id="shape-text" type="text" autocomplete="off" spellcheck="false" aria-label="How should it go?" placeholder="Friends for dinner at 7, then dancing, everyone gone by midnight">
+    <button id="shape-go" type="submit" aria-label="Draw it" disabled><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+  </form>
+  <div class="ideas" id="shape-ideas" data-vow-nodrag></div>
+  <div class="shape-plot" id="shape-plot" data-vow-nodrag></div>
+  <div class="shape-acts" data-vow-nodrag>
+    <button class="pick" id="shape-play"></button>
+    <div class="seg" id="shape-long" role="radiogroup" aria-label="How long">
+      <button data-min="60" role="radio">1 hour</button>
+      <button data-min="120" role="radio">2 hours</button>
+      <button data-min="240" role="radio">4 hours</button>
+    </div>
+    <label class="mm-new"><input type="checkbox" id="shape-new"> Mix in new songs</label>
+    <p class="shape-said" id="shape-said" aria-live="polite"></p>
+  </div>
+</div>
 
 <div class="library moodmap" id="moodmap" data-vow-drag hidden>
   <div class="library-head">
@@ -474,7 +498,7 @@
     <section class="way">
       <h3>By mood</h3>
       <p>Your songs, from still to intense</p>
-      <div class="way-acts"><button class="pill" id="moodmap-open">Open the mood map</button></div>
+      <div class="way-acts"><button class="pill" id="shape-open">Shape an evening</button><button class="pill" id="moodmap-open">Mood map</button></div>
     </section>
   </div>
 </div>
@@ -552,6 +576,7 @@
 <script src="ask.js"></script>
 <script src="find.js"></script>
 <script src="ready.js"></script>
+<script src="shape.js"></script>
 <script src="player.js"></script>
 <script src="tips.js"></script>
 </body>
