@@ -252,7 +252,7 @@ function nowCover(g) {
     if (got) return got;
     if (typeof got !== "string") { coverFor({ title: t.title, artist: t.artist }).then(() => render()); return null; }
   }
-  if (!t.title) return madeCover("Nothing playing", names(g));
+  if (!t.title) return madeCover(names(g), "");
   return live(g) ? madeCover(t.source || t.artist || t.title, "Live radio") : madeCover(t.artist || t.title, t.album || t.source || "");
 }
 
@@ -337,6 +337,7 @@ function renderNow() {
   $("repeat").setAttribute("aria-pressed", String(g.repeat !== "none"));
   $("repeat").textContent = g.repeat === "one" ? "Repeat one" : "Repeat";
   $("time").classList.toggle("live", live(g));
+  $("time").classList.toggle("none", !t.title);
   tick();
   if (!held("gvol")) { $("gvol").value = g.volume; $("gvoln").textContent = g.volume; fill($("gvol")); }
 }
@@ -344,7 +345,7 @@ function renderNow() {
 function tick() {
   const g = current();
   if (!g) return;
-  if (live(g)) { $("pos").textContent = playing(g) ? "Live" : "Paused"; momentTick(g, 0); return; }
+  if (live(g)) { $("pos").textContent = !g.track.title ? "" : playing(g) ? "Live" : "Paused"; momentTick(g, 0); return; }
   const pos = Math.min(g.track.duration, clock.pos + (playing(g) ? (Date.now() - clock.at) / 1000 : 0));
   momentTick(g, pos);
   $("done").style.width = `${(pos / g.track.duration) * 100}%`;
@@ -1134,24 +1135,63 @@ async function tryHost(host) {
 // while macOS is still asking to allow the local network), and on coming back to the window (you may have come
 // home), not more than every ten minutes.
 let lookedAt = 0;
+let looking = false;
 async function lookAgain() {
-  if (speaker !== "mac") return;
+  if (speaker !== "mac" || looking) return;
   lookedAt = Date.now();
+  looking = true;
+  showOnlyMac();
   const host = await vow.discover().catch(() => "");
-  if (!host || speaker !== "mac" || !await tryHost(host)) return;
+  const found = host && speaker === "mac" && await tryHost(host);
+  looking = false;
+  if (!found) { showOnlyMac(); return; }
   speaker = host;
   remember(host);
+  showOnlyMac();
   refresh();
   vow.favorites(host).then(f => { favorites = f; render(); }).catch(() => {});
 }
 addEventListener("focus", () => { if (Date.now() - lookedAt > 600000) lookAgain(); });
 
+// Only this Mac is here: say so by the rooms, with what to do about it
+async function showOnlyMac() {
+  $("only-mac").hidden = speaker !== "mac";
+  if (speaker !== "mac") return;
+  $("only-mac-look").hidden = $("only-mac-access").hidden = looking;
+  $("only-mac-text").textContent = looking ? "Looking for Sonos speakers…" : await whyNone();
+}
+$("only-mac-look").onclick = lookAgain;
+$("only-mac-access").onclick = $("splash-access").onclick = () => vow.open_network_settings();
+
+// What the first screen says: one line, and up to two buttons ({ go: [name, what it does], access })
+function splash(title, text, { go = null, access = false } = {}) {
+  $("splash-title").textContent = title;
+  $("splash-text").textContent = text;
+  $("splash").classList.toggle("looking", !go);
+  $("splash-go").hidden = !go;
+  if (go) { $("splash-go").textContent = go[0]; $("splash-go").onclick = go[1]; }
+  $("splash-access").hidden = !access;
+}
+const NOT_FOUND = "No Sonos speakers found. Check they're on the same Wi-Fi as this computer.";
+// Why there are none, in words, once a search has come back empty
+async function whyNone() {
+  return await vow.network_trouble().catch(() => "") === "offline" ? "This computer isn't on a network." : NOT_FOUND;
+}
+
+// The first time, macOS asks whether Volyme may use the local network: say why before it does.
+async function welcome() {
+  if (!await vow.has_mac().catch(() => false) || await vow.welcomed().catch(() => true)) return;
+  await new Promise(done => splash("Music in every room", "Volyme looks for Sonos speakers on your Wi-Fi. When macOS asks about your local network, choose Allow.", { go: ["Find my speakers", done] }));
+  await vow.set_welcomed().catch(() => {});
+}
+
 async function connect() {
   $("stage").hidden = true;
   $("splash").hidden = false;
-  $("splash").classList.remove("idle");
-  $("splash-text").textContent = "Finding speakers";
-  $("retry").hidden = true;
+  await welcome();
+  splash("Volyme", "Finding speakers");
+  const slow = [setTimeout(() => splash("Volyme", "Asking everything on your network. A few seconds more."), 4000),
+                setTimeout(() => splash("Volyme", "Still looking. If macOS asked about your local network, choose Allow."), 14000)];
   let host = remembered();
   let h = await tryHost(host);
   if (!h) {
@@ -1164,18 +1204,15 @@ async function connect() {
     lookedAt = Date.now();
     for (const s of [10, 30, 60]) setTimeout(lookAgain, s * 1000);
   }
-  if (!h) {
-    $("splash").classList.add("idle");
-    $("splash-text").textContent = "No Sonos speakers on this network";
-    $("retry").hidden = false;
-    return;
-  }
+  slow.forEach(clearTimeout);
+  if (!h) { splash("No speakers yet", await whyNone(), { go: ["Look again", connect] }); return; }
   speaker = host;
   if (host !== "mac") remember(host);
   home = h;
   polledAt = Date.now();
   $("splash").hidden = true;
   $("stage").hidden = false;
+  showOnlyMac();
   const g = current() || h.groups.find(playing) || h.groups[0];
   focus = g.id;
   clock = { at: Date.now(), pos: g.track.position };
@@ -1390,7 +1427,6 @@ $("pick-ready").onclick = () => { const s = readySets()[0]; if (s) playReady(s);
 $("mute-all").innerHTML = MUTE_ICON;
 $("mute-all").onclick = muteAll;
 $("rooms-open").onclick = () => over("rooms");
-$("retry").onclick = connect;
 $("keep").onclick = keepSong;
 $("nope").onclick = dislikeSong;
 $("like").onclick = likeSong;

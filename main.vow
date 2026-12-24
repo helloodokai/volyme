@@ -62,6 +62,25 @@ pub fn discover() -> str uses Env, Proc, Net, Fs timeout 1 {
     return found;
 }
 
+fn welcomed_file() -> str uses Env, Alloc { return f"{config_dir()}/welcomed.txt"; }
+
+// Whether Volyme may look for speakers yet: the first search makes macOS ask about the local network, so the page
+// says what it is for first. Anyone who has found a speaker before has been asked already.
+pub fn welcomed() -> bool uses Env, Fs(read) { return file_exists(speaker_file()) or switch_on(welcomed_file()); }
+pub fn set_welcomed() -> bool uses Env, Fs { return set_switch(welcomed_file(), true); }
+
+// "offline" when this computer isn't on a network at all, so looking for speakers is no use; else "".
+pub fn network_trouble() -> str uses Env {
+    return if local_addresses().len == 0 { "offline" } else { "" };
+}
+
+// Opens the page of System Settings where macOS keeps who may use the local network.
+pub fn open_network_settings() -> bool uses Fs(read), Proc {
+    if not has_mac() { return false; }
+    run("open 'x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_LocalNetwork'");
+    return last_status() == 0;
+}
+
 // The neighbour table, else every address on the local /24.
 fn find_speaker() -> str uses Env, Proc, Net timeout 1 {
     let near = addresses(run("arp -an || ip neigh || arp -a"));

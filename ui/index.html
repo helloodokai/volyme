@@ -127,6 +127,7 @@
     <div class="groups" id="groups"></div>
     <div class="alone" id="alone">Drop here to play on its own</div>
   </section>
+  <p class="only-mac" id="only-mac" data-vow-nodrag hidden><span id="only-mac-text"></span> <button class="link" id="only-mac-look">Look again</button> <button class="link" id="only-mac-access">Check network access</button></p>
   <p class="hint">Drag a room up or down to set its volume<span id="hint-join">, or onto another room to play together</span>.</p>
   <button class="rooms-open" id="rooms-open"><span id="rooms-count">Rooms</span><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></button>
 </div>
@@ -492,9 +493,13 @@
 <div class="said" id="said" role="status" hidden><span id="said-text"></span><button id="said-act" hidden></button></div>
 
 <div class="splash" id="splash" data-vow-drag>
-  <i class="pulse"></i>
-  <p id="splash-text">Finding speakers</p>
-  <button id="retry" hidden>Search again</button>
+  <img src="logo.png" alt="" width="84" height="84">
+  <h1 id="splash-title">Volyme</h1>
+  <p id="splash-text" role="status">Finding speakers</p>
+  <div class="splash-acts" data-vow-nodrag>
+    <button id="splash-go" hidden></button>
+    <button class="second" id="splash-access" hidden>Check network access</button>
+  </div>
 </div>
 
 <p class="made">Built by <a id="odokai" href="https://odok.ai"><svg viewBox="0 0 100 100" aria-hidden="true"><path class="ink" d="M85.02 20.62A45.714 45.714 0 1 1 50.40 4.29"/><path class="arc" d="M53.19 4.40A45.714 45.714 0 0 1 83.16 18.53"/></svg>Odokai</a></p>
