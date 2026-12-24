@@ -26,6 +26,7 @@ const mm = {
   tuning: false,      // choosing the radio's songs
   said: "",           // how the radio's last start went
   view: { x: 0, y: 0, w: 100 },   // the part of the map in view, zoomed in when w < 100
+  places: [],         // where your songs gather, named: [{name, e, b, songs}]
   zoomed: null,       // told the zoom as it changes, to show the zoom buttons
   zoomBy: null,
   zoomOut: null,
@@ -55,6 +56,59 @@ const nearest = () => placed().sort((x, y) => dist(x, mm.spot) - dist(y, mm.spot
 const asTrack = s => ({ title: s.title, artist: s.artist, album: s.album, source: s.source, art: "" });
 const moodOf = s => readable(s.card.colour) || "var(--accent)";
 
+// ---------- places: where your songs gather, each with a name from your model ----------
+
+const PLACES_FROM = 12;            // songs on the map before it has places
+
+// The songs in groups that feel alike: start from songs far apart, then settle (k-means). The same songs always give
+// the same groups; a group of one or two is no place.
+function gatherings(songs) {
+  if (songs.length < PLACES_FROM) return [];
+  const spots = songs.map(s => ({ s, e: s.card.scores.energy, b: s.card.scores.brightness })), far = (x, y) => Math.hypot(x.e - y.e, x.b - y.b);
+  const middle = list => ({ e: list.reduce((n, x) => n + x.e, 0) / list.length, b: list.reduce((n, x) => n + x.b, 0) / list.length });
+  const most = (list, f) => list.reduce((x, y) => f(y) > f(x) ? y : x), whole = middle(spots);
+  let centres = [most(spots, x => far(x, whole))];
+  while (centres.length < Math.max(3, Math.min(6, Math.round(Math.sqrt(songs.length / 4))))) centres.push(most(spots, x => Math.min(...centres.map(c => far(x, c)))));
+  let groups = [];
+  for (let i = 0; i < 12; i++) {
+    groups = centres.map(() => []);
+    for (const x of spots) groups[centres.reduce((k, c, j) => far(x, c) < far(x, centres[k]) ? j : k, 0)].push(x);
+    groups = groups.filter(g => g.length);
+    centres = groups.map(middle);
+  }
+  return groups.map((g, i) => ({ ...centres[i], songs: g.sort((x, y) => far(x, centres[i]) - far(y, centres[i])).map(x => x.s) })).filter(g => g.songs.length > 2);
+}
+
+// Names kept from last time while the places have hardly moved; else asked for, once each time the map opens
+async function namePlaces() {
+  const found = gatherings(placed());
+  const kept = JSON.parse(localStorage.getItem("volyme.places") || "[]");
+  const same = found.length === kept.length && found.every((g, i) => Math.hypot(g.e - kept[i].e, g.b - kept[i].b) < .8);
+  if (same) { mm.places = found.map((g, i) => ({ ...g, name: kept[i].name })); renderMoodMap(); return; }
+  mm.places = [];
+  if (!found.length) return;
+  const about = s => `${s.title} | ${s.artist}${s.card.genre ? ` (${[s.card.genre, ...(s.card.moods || [])].slice(0, 3).join(", ")})` : ""}`;
+  const s = await vow.places_start(found.map((g, i) => `Place ${i + 1}: ${spotWords(g).toLowerCase()}\n${g.songs.slice(0, 8).map(about).join("\n")}`).join("\n\n"), found.length).catch(() => ({ stream: 0 }));
+  if (!s.stream) return;
+  let text = "";
+  for (;;) {
+    if ($("moodmap").hidden) { vow.stream_stop(s.stream).catch(() => {}); return; }
+    const p = await streamPoll(s.stream).catch(() => ({ text: "", done: true, error: "failed" }));
+    text += p.text;
+    if (p.done) { if (p.error) return; break; }
+    await wait(300);
+  }
+  const names_ = await vow.read_places(text, found.length).catch(() => []);
+  if (!names_.length) return;
+  mm.places = found.map((g, i) => ({ ...g, name: names_[i] }));
+  localStorage.setItem("volyme.places", JSON.stringify(mm.places.map(({ name, e, b }) => ({ name, e, b }))));
+  mm.arrived = true;
+  renderMoodMap();
+  mm.arrived = false;
+}
+// The place a feel is in, if it is near one
+const placeAt = p => mm.places.map(g => ({ g, d: Math.hypot(g.e - p.e, g.b - p.b) })).filter(x => x.d < 1.6).sort((x, y) => x.d - y.d)[0]?.g;
+
 const withCards = list => list.map(s => { let card = null; try { card = s.card ? JSON.parse(s.card) : null; } catch (_) {} return { ...s, card }; });
 
 async function openMoodMap() {
@@ -71,6 +125,7 @@ async function openMoodMap() {
   mm.view = { x: 0, y: 0, w: SIZE };
   renderMoodMap();
   mm.intro = false;
+  namePlaces();
 }
 
 function closeMoodMap() {
@@ -199,6 +254,21 @@ function plot() {
     s.fresh = false;
   }
 
+  // the places' names, over the middle of each, clear of one another
+  const signs = svg("g", { class: "places" + (mm.intro || mm.arrived ? " fresh" : "") }, world), rows = [];
+  for (const p of [...mm.places].sort((x, y) => y.e - x.e)) {
+    const half = p.name.length * .95 + 1, x = Math.max(PAD + half, Math.min(SIZE - PAD - half, at(p.b)));
+    let y = Math.max(PAD + 9, at(10 - p.e) - 3);
+    while (rows.some(o => Math.abs(o.y - y) < 4.6 && Math.abs(o.x - x) < o.half + half)) y += 1;
+    rows.push({ x, y, half });
+    const sign = svg("g", { class: "place", role: "button", tabindex: "0", "aria-label": `Go to ${p.name}, ${p.songs.length} songs`, "data-x": x, "data-y": y }, signs);
+    svg("rect", { x: -half, y: -3, width: half * 2, height: 4.4, rx: 2.2 }, sign);
+    svg("text", { "text-anchor": "middle" }, sign).textContent = p.name;
+    const visit = () => goTo({ e: p.e, b: p.b }, true);
+    sign.onpointerdown = e => { e.stopPropagation(); visit(); };
+    sign.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); visit(); } };
+  }
+
   // a drift's end: a ring joined to the dot by a dashed way, dragged like the dot
   const drift = () => mm.way === "drift";
   const goalXY = () => [at(mm.to.b), at(10 - mm.to.e)];
@@ -229,6 +299,7 @@ function plot() {
     const z = zoom(), grow = Math.pow(z, -.7);
     world.setAttribute("transform", `scale(${z}) translate(${-cur.x} ${-cur.y})`);
     for (const w of where.values()) { w.rz = w.r * grow; w.dot.setAttribute("r", w.rz); }
+    for (const p of signs.children) p.setAttribute("transform", `translate(${p.dataset.x} ${p.dataset.y}) scale(${1 / z})`);
     for (const r of ripples.children) r.setAttribute("r", Number(r.dataset.r) * grow);
     pin.setAttribute("transform", `translate(${pinAt[0]} ${pinAt[1]}) scale(${1 / z})`);
     drawWay();
@@ -460,12 +531,12 @@ function songRow(s, open) {
 }
 
 function renderSpot() {
-  const words = spotWords(mm.spot);
+  const words = placeAt(mm.spot)?.name || spotWords(mm.spot);
   if ($("mm-words").textContent !== words) {
     $("mm-words").textContent = words;
     $("mm-words").classList.remove("swap"); void $("mm-words").offsetWidth; $("mm-words").classList.add("swap");
   }
-  $("mm-scores").textContent = `Energy ${mm.spot.e.toFixed(1)} · Brightness ${mm.spot.b.toFixed(1)}`;
+  $("mm-scores").textContent = `${placeAt(mm.spot) ? `${spotWords(mm.spot)} · ` : ""}Energy ${mm.spot.e.toFixed(1)} · Brightness ${mm.spot.b.toFixed(1)}`;
   const near = nearest(), keys = near.map(key);
   if (keys.join("\n\n") !== mm.shown.join("\n\n")) {
     const before = new Set(mm.shown);

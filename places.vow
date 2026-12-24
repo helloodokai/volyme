@@ -1,0 +1,42 @@
+// The mood map's places: the page finds where your songs gather (ui/moodmap.js) and your model gives each gathering
+// a name of its own, like "Midnight piano". Pure: what to ask, and reading the answer. main.vow makes the call.
+import "answer";
+
+pub const PLACES_MOST: i64 = 6;
+const NAME_MAX: i64 = 24;
+
+pub fn places_system() -> str {
+    return "You name places on a listener's own map of music. Each place is a group of songs that feel alike. A good name is two or three plain words that say what is there or when you would go there, and could belong to no other group on the map.";
+}
+
+// groups is the page's list: "Place 1:" and its songs, one to a line, then the next.
+pub fn places_prompt(groups: str, n: i64) -> str uses Alloc
+  requires n > 0 and n <= PLACES_MOST and groups.trim().len > 0
+  example places_prompt("Place 1:\nGo! | PSB", 1).contains("Go! | PSB")
+{
+    return f"{groups.trim()}\n\nName all {n} places, in order. Two or three words each, plain and particular: a sound, an hour, a scene. No genre alone, no artist's name, no word used twice across the names. A capital only on the first word.\n\nReply with only a JSON object: {{\"names\": [\"...\"]}}";
+}
+
+// The n names in the model's answer, in order; none at all unless there is a fit, different one for each.
+pub fn places_from(answer: str, n: i64) -> List[str] uses Alloc
+  requires n > 0
+  example places_from("{\"names\": [\"Midnight piano\", \"Kitchen disco\"]}", 2)[1] == "Kitchen disco"
+  example places_from("```json\n{\"names\": [\"Midnight piano.\"]}\n```", 1)[0] == "Midnight piano"
+  example places_from("{\"names\": [\"Midnight piano\"]}", 2).len == 0
+  example places_from("{\"names\": [\"Same\", \"same\"]}", 2).len == 0
+  example places_from("{\"names\": [\"A name that goes on far too long to fit\"]}", 1).len == 0
+  example places_from("no idea", 1).len == 0
+{
+    let part = json_part(answer);
+    var out = list(str);
+    var seen = map(str, bool);
+    if json_len(part, "names") < n { return out; }
+    for i in 0..n {
+        var name = json_str(part, f"names.{i}", "").trim();
+        if name.ends_with(".") { name = name[0..name.len - 1]; }
+        if name.len == 0 or name.len > NAME_MAX or seen.has(to_lower(name)) { return list(str); }
+        seen.set(to_lower(name), true);
+        out.push(name);
+    }
+    return out;
+}

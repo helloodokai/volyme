@@ -39,6 +39,7 @@ import "local";
 import "ready";
 import "scene";
 import "shape";
+import "places";
 import "recents";
 
 pub struct FavoriteCard { index: i64, title: str, art: str, }
@@ -2175,6 +2176,24 @@ pub fn mood_start(energy: i64, brightness: i64, near: str) -> NotesStart uses Pr
     let chat = chat_think(chat_model(chat_new(mood_system()), model_spec(s)), false);
     return NotesStart { stream: chat_stream(chat_add(chat, "user", with_taste(mood_prompt(energy, brightness, near), taste()))), cached: "",
                         error: "", by: written_by(s, false), };
+}
+
+// Starts the model on names for the map's places (read them with stream_poll, then read_places). groups is each place
+// and some of its songs. Nobody asked for it, so it only ever goes to a model of the listener's own.
+pub fn places_start(groups: str, n: i64) -> NotesStart uses Proc, Env, Fs(read), Secret, Model
+  requires n > 0 and n <= PLACES_MOST and groups.trim().len > 0
+{
+    let s = ai_settings();
+    if not own_model(s) or no_model(s).len > 0 { return no_notes("none"); }
+    let chat = chat_think(chat_model(chat_new(places_system()), model_spec(s)), false);
+    return NotesStart { stream: chat_stream(chat_add(chat, "user", places_prompt(groups, n))), cached: "", error: "", by: written_by(s, false), };
+}
+
+pub fn read_places(answer: str, n: i64) -> List[str] uses Alloc
+  requires n > 0
+  example read_places("{\"names\": [\"Midnight piano\"]}", 1).len == 1
+{
+    return places_from(answer, n);
 }
 
 // The songs in the model's answer so far.
