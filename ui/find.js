@@ -1,5 +1,5 @@
 /* Find: the one place for "what should I play?". Say it in your own words (ask.js), carry on from the song playing
-   (radio.js, playlist.js), or go by feel (moodmap.js). Whatever is missing for one of them says so here, with the
+   (radio.js, playlist.js), or go by feel (glance.js). Whatever is missing for one of them says so here, with the
    button that puts it right. */
 
 let modelReady = true;             // a model is chosen in Settings; asked each time Find opens
@@ -36,11 +36,13 @@ function renderFind() {
   $("radio-open").textContent = tuned ? "Stop radio" : "Start radio";
   $("radio-need").hidden = !song || radioReady();
   $("playlist-open").hidden = !song;
+  renderGlances();
   renderReady();
 }
 
 onArrive("find", { open: async () => {
   renderFind();
+  loadGlances();
   const s = await vow.ai_settings().catch(() => null);
   modelReady = !s || Boolean(s.connected && s.model);
   renderFind();

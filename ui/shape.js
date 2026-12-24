@@ -368,10 +368,13 @@ function setShapeLength(min) {
   renderShape(); bentShape();
 }
 
+// Until you say otherwise: down in the evening, up before it
+const firstShape = () => takeShape(plainShape(["evening", "night"].includes(partNow()) ? "Wind down" : "Build up"));
+
 // request: words to draw it from at once (Ask sends them here)
 async function openShape(request = "") {
   over("shape");
-  if (!eve.turns.length) takeShape(plainShape(["evening", "night"].includes(partNow()) ? "Wind down" : "Build up"));
+  if (!eve.turns.length) firstShape();
   renderShape();
   if (request) askShape(request);
   mm.songs = withCards(await vow.mood_songs().catch(() => []));

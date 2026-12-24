@@ -490,6 +490,10 @@
     <p class="ask-said" id="ask-said" hidden></p>
     <ul class="ask-steps" id="ask-steps"></ul>
   </div>
+  <div class="glances" data-vow-nodrag>
+    <button class="glance" id="moodmap-open"><span class="glance-pic" id="map-glance"></span><span class="glance-words"><b>Mood map</b><span id="map-glance-said"></span></span></button>
+    <button class="glance" id="shape-open"><span class="glance-pic" id="line-glance"></span><span class="glance-words"><b>Shape an evening</b><span id="line-glance-said"></span></span></button>
+  </div>
   <section class="ready" id="ready" data-vow-nodrag hidden>
     <header><h3 id="ready-title"></h3><button class="link" id="ready-again">Line up others</button></header>
     <div class="sets" id="ready-sets" aria-live="polite"></div>
@@ -503,11 +507,6 @@
         <button class="pill" id="playlist-open" data-tip="Twenty songs that follow it  P">Make a playlist</button>
         <button class="link" id="radio-need" hidden>Add Spotify for radio</button>
       </div>
-    </section>
-    <section class="way">
-      <h3>By mood</h3>
-      <p>Your songs, from still to intense</p>
-      <div class="way-acts"><button class="pill" id="shape-open">Shape an evening</button><button class="pill" id="moodmap-open">Mood map</button></div>
     </section>
   </div>
 </div>
@@ -591,6 +590,7 @@
 <script src="find.js"></script>
 <script src="ready.js"></script>
 <script src="shape.js"></script>
+<script src="glance.js"></script>
 <script src="player.js"></script>
 <script src="tips.js"></script>
 </body>
