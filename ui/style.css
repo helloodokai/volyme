@@ -893,6 +893,8 @@ body[data-screen]:not([data-screen=now], [data-screen=notes])::after { opacity: 
 .gmute:active { transform: scale(.84); }
 .gmute.muted, .top .mute-all.muted { color: #ff6961; }
 .top .mute-all.muted { opacity: 1; }
+/* the microphone: lit while Volyme may listen, struck through while it may not */
+.top .ear-toggle[aria-pressed="true"] { opacity: 1; background: color-mix(in srgb, var(--accent) 35%, transparent); }
 .rtools { display: flex; align-items: center; gap: 4px; margin: 2px 0 4px 2px; }
 .rtools .even { margin: 0; }
 

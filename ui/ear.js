@@ -180,7 +180,12 @@ function setEar(on) {
 }
 
 function renderEar() {
-  for (const b of document.querySelectorAll("#ear-on button")) b.setAttribute("aria-checked", String((b.dataset.on === "1") === earWanted()));
+  const top = $("ear-toggle"), on = earWanted();
+  top.hidden = !earCan();
+  top.setAttribute("aria-pressed", String(on));
+  top.dataset.tip = on ? "Microphone on: moving with the music" : "Microphone off";
+  top.querySelector("use").setAttribute("href", on ? "#i-mic" : "#i-mic-off");
+  for (const b of document.querySelectorAll("#ear-on button")) b.setAttribute("aria-checked", String((b.dataset.on === "1") === on));
   const track = ear.stream?.getAudioTracks()[0], through = track?.label || "the microphone";
   $("ear-now").textContent = !track ? "" : ear.heard ? `Hearing the music through ${through}.`
     : ear.dead.has(track.getSettings().deviceId) ? `No sound is coming from ${through}. With a laptop's lid closed its own microphone is off.` : `Listening through ${through}. No music heard yet.`;
@@ -188,6 +193,7 @@ function renderEar() {
   $("show-ear").hidden = !earCan() || earChosen();
 }
 for (const b of document.querySelectorAll("#ear-on button")) b.onclick = () => setEar(b.dataset.on === "1");
+$("ear-toggle").onclick = () => setEar(!earWanted());
 $("show-ear-yes").onclick = () => setEar(true);
 $("show-ear-no").onclick = () => setEar(false);
 renderEar();
