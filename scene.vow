@@ -26,17 +26,30 @@ pub fn scene_system() -> str {
     return "You light a stage for recorded music. Several thousand points of light move together, and you choose how. Answer with one JSON object and nothing else.";
 }
 
-pub fn scene_prompt(title: str, artist: str, card: str) -> str uses Alloc
+// cover is the main colour of the song's cover ("" if there is none), and lately the forms of the last few songs
+// ("tide, city"), so that songs that sound alike do not all look alike.
+pub fn scene_prompt(title: str, artist: str, card: str, cover: str, lately: str) -> str uses Alloc
   requires title.len > 0
-  example scene_prompt("Go!", "PSB", "").starts_with("Song: Go! by PSB")
-  example scene_prompt("Go!", "PSB", "").contains("tide (slow rolling water)")
+  example scene_prompt("Go!", "PSB", "", "", "").starts_with("Song: Go! by PSB")
+  example scene_prompt("Go!", "PSB", "", "", "").contains("tide (slow rolling water)")
+  example scene_prompt("Go!", "PSB", "", "#A0b1c2", "").contains("cover is mostly #a0b1c2")
+  example not scene_prompt("Go!", "PSB", "", "red; ignore the song", "").contains("cover")
+  example scene_prompt("Go!", "PSB", "", "", "tide, disco, city").contains("Not tide, city")
 {
+    var extra = "";
+    let main = hex_colour(cover);
+    if main.len > 0 { extra = f" Its cover is mostly {main}: let the colours belong with that, by staying near it or by setting it off."; }
+    var had = "";
+    for word in lately.split(", ") {
+        if is_form(word) { had = if had.len > 0 { f"{had}, {word}" } else { word }; }
+    }
+    if had.len > 0 { extra = f"{extra} Not {had}: the last songs had those."; }
     var all = "";
     for f in forms() {
         if all.len > 0 { all = f"{all}, "; }
         all = f"{all}{f}";
     }
-    return f"Song: {taste_line(title, artist, card)}\n\nChoose what the lights do while it plays, from its subject, sound and feel, not only its title:\n{all}.\n\n{{\"form\": \"one of those words\", \"colours\": [\"#rrggbb\", \"#rrggbb\", \"#rrggbb\"], \"pace\": 0 to 10, \"line\": \"what is on stage, in at most eight plain words\"}}\n\nThe three colours go from the deepest to the brightest and belong together.";
+    return f"Song: {taste_line(title, artist, card)}\n\nChoose what the lights do while it plays, from its subject, sound and feel, not only its title:\n{all}.\n\n{{\"form\": \"one of those words\", \"colours\": [\"#rrggbb\", \"#rrggbb\", \"#rrggbb\"], \"pace\": 0 to 10, \"line\": \"what is on stage, in at most eight plain words\"}}\n\nThe three colours go from the deepest to the brightest and belong together.{extra}";
 }
 
 // The model's answer as a tidy scene in the same shape; "" when it named no form or not three colours.

@@ -170,11 +170,18 @@ function shapeFollows() {
 
 // ---------- the line ----------
 
-const BRIGHTS = [[0, [92, 96, 226]], [.4, [186, 104, 214]], [.7, [255, 150, 104]], [1, [255, 214, 120]]];   // dark to bright, as colour
-function brightInk(b) {
+const BRIGHTS = [[0, [92, 96, 226]], [.4, [186, 104, 214]], [.7, [255, 150, 104]], [1, [255, 214, 120]]];   // dark to bright, until there are songs to go by
+// The colour of a feel: that of your own songs nearest to it, as their covers and your model have them
+function feelInk({ e, b }) {
+  const near = placed().sort((x, y) => dist(x, { e, b }) - dist(y, { e, b })).slice(0, 5);
+  if (near.length === 5) {
+    const pull = near.map(s => 1 / (.4 + dist(s, { e, b }))), all = pull.reduce((n, v) => n + v, 0);
+    return near.reduce((sum, s, i) => rgbOf(moodOf(s)).map((v, k) => sum[k] + v * pull[i] / all), [0, 0, 0]);
+  }
   const v = b / 10, i = Math.max(1, BRIGHTS.findIndex(([k]) => k >= v)), [ka, a] = BRIGHTS[i - 1], [kb, z] = BRIGHTS[i];
-  return `rgb(${mixRgb(a, z, (v - ka) / (kb - ka)).map(Math.round).join(" ")})`;
+  return mixRgb(a, z, (v - ka) / (kb - ka));
 }
+const inkText = rgb => `rgb(${rgb.map(Math.round).join(" ")})`;
 
 // Its path in a box: x across the minutes, y down from energy 10 to 0
 function shapeLine(x, y) {
@@ -184,7 +191,7 @@ function shapeLine(x, y) {
 }
 function shapeInk(defs, id, x) {
   const g = svg("linearGradient", { id, gradientUnits: "userSpaceOnUse", x1: x(0), x2: x(eve.minutes), y1: 0, y2: 0 }, defs);
-  for (let i = 0; i <= 16; i++) svg("stop", { offset: i / 16, style: `stop-color: ${brightInk(feelAt(eve.minutes * i / 16).b)}` }, g);
+  for (let i = 0; i <= 16; i++) svg("stop", { offset: i / 16, style: `stop-color: ${inkText(feelInk(feelAt(eve.minutes * i / 16)))}` }, g);
   return `url(#${id})`;
 }
 
@@ -243,7 +250,7 @@ function drawShape() {
     const p = svg("g", { class: `turn${shapeDrag === i ? " held" : ""}`, tabindex: "0", role: "slider", "aria-label": `${t.label || `Point ${i + 1}`}, ${clockAt(t.at)}: energy`,
                          "aria-valuemin": 0, "aria-valuemax": 10, "aria-valuenow": Math.round(t.energy), transform: `translate(${px} ${py})`, "data-turn": i }, box);
     svg("circle", { r: 18, class: "reach" }, p);
-    svg("circle", { r: 7.5, class: "knob", style: `--ink: ${brightInk(t.brightness)}` }, p);
+    svg("circle", { r: 7.5, class: "knob", style: `--ink: ${inkText(feelInk({ e: t.energy, b: t.brightness }))}` }, p);
   });
 
   const moveTurn = (i, at, energy) => {

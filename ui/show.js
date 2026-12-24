@@ -9,7 +9,7 @@ const FORMS = ["tide", "rain", "embers", "galaxy", "bloom", "aurora", "city", "f
 const SHOW_DOTS = 16000;
 const POUR_S = 3.2;                // from one form into the next
 const PAST = 64, PAST_HZ = 30;      // looks at the sound kept, and how many a second: about two seconds of it
-const show = { on: false, gl: null, at: {}, key: "", scene: null, was: 0, form: 0, pour: 1, time: 0, last: 0, head: 0, bands: new Float32Array(EAR_BANDS), ink: null, beat: 0, idle: 0, from: null };
+const show = { on: false, gl: null, at: {}, key: "", scene: null, was: 0, form: 0, pour: 1, time: 0, last: 0, head: 0, bands: new Float32Array(EAR_BANDS), ink: null, lately: [], beat: 0, idle: 0, from: null };
 const scenes = new Map();          // song -> its scene, for this run
 
 const SHOW_VERTEX = `
@@ -206,11 +206,15 @@ function plainScene(key) {
 }
 const sceneOf = text => { const s = JSON.parse(text); return { form: s.form, inks: s.colours.map(rgbOf), pace: s.pace, line: s.line }; };
 
+// The cover's main colour, as the page took it from the picture
+const coverHex = () => "#" + rgbOf(getComputedStyle(document.documentElement).getPropertyValue("--accent").trim()).map(v => Math.round(v).toString(16).padStart(2, "0")).join("");
+
 function setScene(scene) {
   const next = FORMS.indexOf(scene.form);
   if (show.scene && next !== show.form) { show.was = show.form; show.pour = 0; }
   show.form = next;
   show.scene = scene;
+  show.lately = [scene.form, ...show.lately.filter(f => f !== scene.form)].slice(0, 3);
   if (!show.ink) show.ink = scene.inks.map(c => [...c]);
   showWords();
 }
@@ -228,7 +232,7 @@ async function askScene() {
   if (!t.title || isProgramme(t)) { setScene(plainScene(key)); return; }
   const wanted = () => show.on && show.key === key;
   const holding = setTimeout(() => { if (wanted()) setScene(plainScene(key)); }, show.scene ? 6000 : 0);   // the last scene stays up while the next is chosen
-  const s = await vow.scene_start(t.title, t.artist).catch(() => ({ stream: 0, cached: "" }));
+  const s = await vow.scene_start(t.title, t.artist, coverHex(), show.lately.join(", ")).catch(() => ({ stream: 0, cached: "" }));
   let text = s.cached || "";
   if (s.stream) {
     let said = "";

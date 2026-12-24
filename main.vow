@@ -1662,9 +1662,9 @@ pub fn keep_dj(before_title: str, before_artist: str, title: str, artist: str, a
 
 fn scene_file(title: str, artist: str) -> str uses Env, Alloc { return f"{cache_dir()}/notes/{track_key(title, artist)}.scene.json"; }
 
-// Starts the model on a scene for the song (read it with stream_poll, then keep_scene); one chosen before comes
+// Starts the model on a scene for the song, given its cover's main colour and the last few songs' forms (read it with stream_poll, then keep_scene); one chosen before comes
 // back in cached.
-pub fn scene_start(title: str, artist: str) -> NotesStart uses Proc, Env, Fs(read), Secret, Model
+pub fn scene_start(title: str, artist: str, cover: str, lately: str) -> NotesStart uses Proc, Env, Fs(read), Secret, Model
   requires title.len > 0
 {
     let kept = try_read_file(scene_file(title, artist), "");
@@ -1673,7 +1673,7 @@ pub fn scene_start(title: str, artist: str) -> NotesStart uses Proc, Env, Fs(rea
     let why = no_model(s);
     if why.len > 0 { return no_notes(why); }
     let chat = chat_think(chat_model(chat_new(scene_system()), model_spec(s)), false);
-    return NotesStart { stream: chat_stream(chat_add(chat, "user", scene_prompt(title, artist, kept_card(title, artist)))), cached: "", error: "", by: written_by(s, false), };
+    return NotesStart { stream: chat_stream(chat_add(chat, "user", scene_prompt(title, artist, kept_card(title, artist), cover, lately))), cached: "", error: "", by: written_by(s, false), };
 }
 
 // The scene in the model's answer, kept for the next time the song plays; "" if there was none.
