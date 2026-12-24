@@ -302,7 +302,12 @@ function renderNow() {
   $("artist").textContent = soon?.name ? "Starting…" : t.artist;
   $("album").textContent = !soon?.name && t.album !== t.title ? t.album : "";
   $("stage").classList.toggle("starting", Boolean(soon));
-  $("pick").hidden = Boolean(t.title || soon);
+  $("picks").hidden = Boolean(t.title || soon);
+  const lined = readySets()[0];
+  $("pick-ready").hidden = !lined;
+  $("pick-why").textContent = lined ? lined.why : "";
+  if (lined) $("pick-ready").textContent = `Play ${lined.name}`;
+  $("pick").classList.toggle("second", Boolean(lined));
   const kept = t.title && savedSongs.some(x => x.title === t.title && x.artist === t.artist);
   $("keep").hidden = !t.title;
   $("notes-open").hidden = $("like-this").hidden = !t.title;
@@ -1380,7 +1385,8 @@ $("time").onclick = e => {
   tick();
   act(vow.seek(g.host, s));
 };
-$("pick").onclick = () => go("library");
+$("pick").onclick = () => go(readySets().length ? "find" : "library");
+$("pick-ready").onclick = () => { const s = readySets()[0]; if (s) playReady(s); };
 $("mute-all").innerHTML = MUTE_ICON;
 $("mute-all").onclick = muteAll;
 $("rooms-open").onclick = () => over("rooms");

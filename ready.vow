@@ -1,0 +1,242 @@
+import "heard";
+import "playlist";
+import "songs";
+import "taste";
+
+// Ready: three sets of songs the model lines up before you ask, for one room at one part of the day. Small models
+// make songs up and mix up who sang what, so the first two sets are chosen by number from songs you know; the third,
+// of songs new to you, is looked up on Spotify before you see it (main.vow). Pure.
+
+pub struct ReadySong { title: str, artist: str, known: bool, }
+pub struct ReadySet { name: str, why: str, songs: List[ReadySong], }
+
+pub const READY_SONGS: i64 = 8;
+const POOL_NOW: i64 = 34;        // songs you play at this part of the day
+const POOL_ALL: i64 = 60;        // with the ones you haven't played for a while
+
+// A song by its title and artist, however they are written in capitals
+pub fn song_key(title: str, artist: str) -> str uses Alloc { return f"{title.trim().to_lower()}\n{artist.trim().to_lower()}"; }
+
+pub fn song_keys(songs: List[Song]) -> Map[str, bool] uses Alloc
+  example song_keys(list_of([Song { saved: "", title: "Go ", artist: "PSB", album: "", source: "", }])).has("go\npsb")
+{
+    var out = map(str, bool);
+    for s in songs { out.set(song_key(s.title, s.artist), true); }
+    return out;
+}
+
+// Songs you know that the model may choose from; old: not played since `since`.
+pub struct Pool { songs: List[PlaylistSong], old: i64, }     // the last `old` of songs are the old ones
+
+fn put(mut out: List[PlaylistSong], mut seen: Map[str, bool], title: str, artist: str) uses Alloc {
+    let k = song_key(title, artist);
+    if title.trim().len > 0 and artist.trim().len > 0 and not seen.has(k) {
+        seen.set(k, true);
+        out.push(PlaylistSong { title: title.trim(), artist: artist.trim(), });
+    }
+}
+
+// First what you play in this room at this part of the day (newest first), then the same part of the day anywhere,
+// then what you saved; last, songs you saved or came back to that have not been on since `since`. None you turned
+// down or skip.
+pub fn ready_pool(saved: List[Song], bad: List[Song], all: List[Play], room: str, part: str, since: str) -> Pool uses Alloc
+  example pool_example("Den", "morning").songs[0].title == "B"
+  example pool_example("Den", "evening").songs[0].title == "C"
+  example pool_example("Den", "morning").songs.len == 4
+  example pool_example("Den", "morning").old == 1
+  example pool_example("Den", "morning").songs[3].title == "Old"
+{
+    var seen = song_keys(bad);
+    for p in skipped(all) { seen.set(song_key(p.title, p.artist), true); }
+    var last = map(str, str);                      // song -> the last day it was on or saved
+    var days = map(str, i64);
+    for s in saved {
+        if s.saved.len >= 10 { last.set(song_key(s.title, s.artist), s.saved[0..10]); }
+    }
+    for p in all {
+        if p.at.len >= 10 {
+            let k = song_key(p.title, p.artist);
+            if last.get_or(k, "") != p.at[0..10] { days.set(k, days.get_or(k, 0) + 1); }
+            if last.get_or(k, "") < p.at[0..10] { last.set(k, p.at[0..10]); }
+        }
+    }
+    var out = list(PlaylistSong);
+    for round in 0..2 {
+        var i = all.len;
+        while i > 0 and out.len < POOL_NOW {
+            i -= 1;
+            let p = all[i];
+            let here = round == 1 or p.rooms.contains(room);
+            if here and day_part(p.at) == part and p.at[0..10] >= since and not is_programme(p.title, p.artist, p.source) { put(out, seen, p.title, p.artist); }
+        }
+    }
+    var i = saved.len;
+    while i > 0 and out.len < POOL_NOW {
+        i -= 1;
+        if last.get_or(song_key(saved[i].title, saved[i].artist), "") >= since { put(out, seen, saved[i].title, saved[i].artist); }
+    }
+    let fresh = out.len;
+    i = saved.len;
+    while i > 0 and out.len < POOL_ALL {
+        i -= 1;
+        if last.get_or(song_key(saved[i].title, saved[i].artist), "") < since { put(out, seen, saved[i].title, saved[i].artist); }
+    }
+    i = all.len;
+    while i > 0 and out.len < POOL_ALL {
+        i -= 1;
+        let k = song_key(all[i].title, all[i].artist);
+        if last.get_or(k, "") < since and days.get_or(k, 0) >= 2 and not is_programme(all[i].title, all[i].artist, all[i].source) { put(out, seen, all[i].title, all[i].artist); }
+    }
+    return Pool { songs: out, old: out.len - fresh, };
+}
+
+fn pool_example(room: str, part: str) -> Pool uses Alloc {
+    let saved = songs_from_csv("saved,title,artist,album,source\n2026-01-05 10:00,Old,O,,\n2026-12-05 10:00,New,N,,\n");
+    let bad = songs_from_csv("saved,title,artist,album,source\n2026-01-05 10:00,Bad,Q,,\n");
+    let all = plays_from_csv("at,title,artist,album,source,rooms\n2026-12-14 08:00,A,X,,,Office\n2026-12-14 08:30,B,Y,,,Den\n2026-12-14 09:00,Bad,Q,,,Den\n2026-12-14 19:00,C,Z,,,Den\n");
+    return ready_pool(saved, bad, all, room, part, "2026-11-20");
+}
+
+pub fn ready_system() -> str {
+    return "You choose music for one listener, before they ask, the way a friend with deep, wide taste would. You only name songs that really exist, with their correct artist. You write plain, warm British English and never oversell.";
+}
+
+// now is the day and time in words; habit how the room usually plays then; cards the songs' sound cards by "title\nartist".
+pub fn ready_prompt(room: str, now: str, habit: str, pool: Pool, cards: Map[str, str], taste: str) -> str uses Alloc
+  requires room.len > 0
+  example ready_prompt("Den", "Thursday morning", "", pool_example("Den", "morning"), map(str, str), "").starts_with("It is Thursday morning, in my Den.")
+  example ready_prompt("Den", "x", "", pool_example("Den", "morning"), map(str, str), "").contains("\n1. B by Y\n2. A by X\n")
+  example ready_prompt("Den", "x", "", pool_example("Den", "morning"), map(str, str), "").contains("SET 2 is a change of feel")
+{
+    var s = f"It is {now}, in my {room}.";
+    if habit.len > 0 { s = f"{s}\n\nHow that room usually plays at this time:\n{habit}"; }
+    s = f"{s}\n\nSongs I know:";
+    let fresh = pool.songs.len - pool.old;
+    for i in 0..pool.songs.len {
+        if i == fresh and pool.old >= READY_SONGS { s = f"{s}\nNot played for a while:"; }
+        let p = pool.songs[i];
+        s = f"{s}\n{i + 1}. {taste_line(p.title, p.artist, cards.get_or(f"{p.title}\n{p.artist}", ""))}";
+    }
+    var second = "a change of feel that still suits this time";
+    if pool.old >= READY_SONGS { second = "from the ones not played for a while, going well together"; }
+    s = f"{with_taste(s, taste)}\n\nLine up three sets of songs for me, each in an order that flows.\n\nSET 1 is what suits this room at this time: {READY_SONGS} numbers from the list.\nSET 2 is {second}: {READY_SONGS} other numbers from the list.\nSET 3 is new to me: {READY_SONGS + 4} real songs that are not in the list, by artists close to the ones I love, one song each.";
+    s = f"{s}\n\nFor each set also write a NAME, plain, two to four words that fit its songs, and a WHY, at most twelve words, speaking to me as \"you\", that says what in my listening it comes from.";
+    // no real numbers in the form: small models copy them
+    return f"{s}\n\nReply with all three sets, in exactly this form, and nothing else:\n\nSET 1\nNAME: ...\nWHY: ...\nSONGS: <{READY_SONGS} numbers from the list, with commas>\n\nSET 2\nNAME: ...\nWHY: ...\nSONGS: <{READY_SONGS} other numbers from the list, with commas>\n\nSET 3\nNAME: ...\nWHY: ...\nSONGS:\n<{READY_SONGS + 4} lines, each: Title | Artist>";
+}
+
+// The numbers in a line of them, up to most; none if there is anything else in it.
+fn picked_numbers(line: str, most: i64) -> List[i64] uses Alloc
+  example picked_numbers("4, 17, 99", 20).len == 2
+  example picked_numbers("[4, 17].", 20)[1] == 17
+  example picked_numbers("Go 4 it", 60).len == 0
+{
+    var out = list(i64);
+    for bit in line.replace(".", ",").replace("[", "").replace("]", "").split(",") {
+        let t = bit.trim();
+        if t.len > 0 and not is_i64(t) { return list(i64); }
+        let n = parse_i64(t, 0);
+        if n >= 1 and n <= most { out.push(n); }
+    }
+    return out;
+}
+
+// What follows label at the start of a line, plain; "" when the line is something else.
+fn labelled(line: str, label: str) -> str uses Alloc
+  example labelled("**NAME:** Slow start", "name:") == "Slow start"
+  example labelled("WHY: \"You do\"", "why:") == "You do"
+  example labelled("Namesake | X", "name:") == ""
+{
+    let s = line.replace("*", "").replace("#", "").replace("\"", "").trim();
+    if not s.to_lower().starts_with(label) { return ""; }
+    return s[label.len..s.len].trim();
+}
+
+// The sets in the model's answer, or in the kept ones (ready_text). Songs you know are marked; one you turned down,
+// one there already, and a name given as its own artist are left out. A set begun again replaces the first go.
+pub fn ready_sets(answer: str, pool: List[PlaylistSong], known: Map[str, bool], bad: Map[str, bool]) -> List[ReadySet] uses Alloc
+  example sets_example("SET 1\nNAME: Slow start\nWHY: Like most mornings\nSONGS: 1, 2, 3\n\nSET 2\nNAME: New\nWHY: Close\nSONGS:\nN | M").len == 2
+  example sets_example("NAME: Slow\nWHY: Like most mornings\nSONGS: 1, 2, 3")[0].why == "Like most mornings"
+  example sets_example("NAME: Slow\nWHY: x\nSONGS: 1, 2, 3")[0].songs[1].artist == "Y"
+  example sets_example("NAME: Slow\nWHY: x\nSONGS:\n1, 2, 1")[0].songs.len == 2
+  example sets_example("NAME: New\nWHY: x\nSONGS:\nN | M\nBad | Q\nXX | xx\nA | X")[0].songs.len == 2
+  example not sets_example("NAME: New\nSONGS:\nN | M")[0].songs[0].known
+  example sets_example("NAME: New\nSONGS:\nN | M\nA | X")[0].songs[1].known
+  example sets_example("NAME: New\nSONGS:\nM - N | M")[0].songs[0].title == "N"
+  example sets_example("NAME: New\nSONGS:\nN | M\nWait, again:\nNAME: New\nSONGS:\nN | M\nO | P").len == 1
+  example sets_example("NAME: New\nSONGS:\nN | M\nWait, again:\nNAME: New\nSONGS:\nN | M\nO | P")[0].songs.len == 2
+  example sets_example("sorry").len == 0
+{
+    var out = list(ReadySet);
+    var had = map(str, bool);
+    var name = "";
+    var why = "";
+    var songs = list(ReadySong);
+    for raw in f"{answer}\nNAME: end".lines() {
+        let line = raw.trim();
+        let named = labelled(line, "name:");
+        let reason = labelled(line, "why:");
+        let listed = labelled(line, "songs:");
+        var add = list(PlaylistSong);
+        if named.len > 0 {
+            if name == named {                     // begun again: its songs may come back
+                for x in songs { had.remove(song_key(x.title, x.artist)); }
+            } else if name.len > 0 and songs.len > 0 { out.push(ReadySet { name: name, why: why, songs: songs, }); }
+            songs = list(ReadySong);
+            name = named;
+            why = "";
+        } else if reason.len > 0 { why = reason; }
+        else if listed.len == 0 and line.contains("|") { add.push(playlist_line(line)); }
+        else {
+            var row = line;
+            if listed.len > 0 { row = listed; }
+            for n in picked_numbers(row, pool.len) { add.push(pool[n - 1]); }
+        }
+        for p in add {
+            var title = p.title;
+            let doubled = f"{p.artist} - ";        // "Bonobo - Cirrus | Bonobo"
+            if p.artist.len > 0 and title.starts_with(doubled) { title = title[doubled.len..title.len].trim(); }
+            let k = song_key(title, p.artist);
+            if name.len > 0 and title.len > 0 and p.artist.len > 0 and title.to_lower() != p.artist.to_lower() and not had.has(k) and not bad.has(k) {
+                had.set(k, true);
+                songs.push(ReadySong { title: title, artist: p.artist, known: known.has(k), });
+            }
+        }
+    }
+    return out;
+}
+
+fn sets_example(answer: str) -> List[ReadySet] uses Alloc {
+    let pool = list_of([PlaylistSong { title: "A", artist: "X", }, PlaylistSong { title: "B", artist: "Y", }, PlaylistSong { title: "C", artist: "Z", }]);
+    let known = songs_from_csv("saved,title,artist,album,source\n,A,X,,\n,B,Y,,\n,C,Z,,\n");
+    return ready_sets(answer, pool, song_keys(known), song_keys(songs_from_csv("saved,title,artist,album,source\n,Bad,Q,,\n")));
+}
+
+// The sets without the songs in lost (Spotify doesn't have them), READY_SONGS at most in each; one left with fewer
+// than three is dropped, and there are three at most.
+pub fn ready_checked(sets: List[ReadySet], lost: Map[str, bool]) -> List[ReadySet] uses Alloc
+  example ready_checked(sets_example("NAME: S\nWHY: W\nSONGS: 1, 2, 3"), map(str, bool)).len == 1
+  example ready_checked(sets_example("NAME: S\nWHY: W\nSONGS: 1, 2, 3"), song_keys(songs_from_csv("saved,title,artist,album,source\n,B,Y,,\n"))).len == 0
+{
+    var out = list(ReadySet);
+    for s in sets {
+        var songs = list(ReadySong);
+        for x in s.songs {
+            if not lost.has(song_key(x.title, x.artist)) and songs.len < READY_SONGS { songs.push(ReadySong { title: x.title, artist: x.artist, known: x.known, }); }
+        }
+        if songs.len >= 3 and out.len < 3 { out.push(ReadySet { name: s.name, why: s.why, songs: songs, }); }
+    }
+    return out;
+}
+
+// The sets as they are kept: ready_sets reads them back, with no pool needed.
+pub fn ready_text(sets: List[ReadySet]) -> str uses Alloc
+  example ready_text(sets_example("NAME: S\nWHY: W\nSONGS: 1, 2")) == "NAME: S\nWHY: W\nSONGS:\nA | X\nB | Y\n"
+{
+    var s = "";
+    for x in sets {
+        s = f"{s}NAME: {x.name}\nWHY: {x.why}\nSONGS:\n";
+        for y in x.songs { s = f"{s}{y.title} | {y.artist}\n"; }
+    }
+    return s;
+}

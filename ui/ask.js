@@ -3,6 +3,7 @@
    and they are done here with the same calls the buttons make. Nothing else can happen. */
 
 let askStream = 0;
+let asked = null;                   // the last thing asked and what came of it, so "a bit louder" or "older than that" makes sense
 
 function stopAsking() {
   if (askStream) { vow.stream_stop(askStream).catch(() => {}); askStream = 0; }
@@ -99,7 +100,7 @@ async function ask(request) {
   asking(true);
   const rooms = home.groups.flatMap(g => g.rooms.map(r => r.name)).join(" + ");
   const favs = (favorites || []).map(f => f.title).join("\n");
-  const s = await vow.ask_start(request, houseText(), favs, rooms, stamp()).catch(e => ({ stream: 0, error: String(e.message || e) }));
+  const s = await vow.ask_start(asked && Date.now() - asked.at < 600000 ? `${request}\n(Just before, I asked: ${asked.request}. You answered: ${asked.said})` : request, houseText(), favs, rooms, stamp()).catch(e => ({ stream: 0, error: String(e.message || e) }));
   if (!s.stream) {
     asking(false);
     askSay(noModel(s.error) || "Could not ask just now.");
@@ -111,10 +112,15 @@ async function ask(request) {
     if (id !== askStream) return;
     const p = await streamPoll(id).catch(e => ({ text: "", done: true, error: String(e.message || e) }));
     text += p.text;
+    const words = /"say"\s*:\s*"((?:[^"\\]|\\.)*)/.exec(text);          // its first words show as they come
+    if (words && words[1]) askSay(words[1].replace(/\\(.)/g, "$1"));
     if (p.done) { askStream = 0; if (p.error) { asking(false); askSay("Could not ask just now."); return; } break; }
     await wait(250);
   }
   const plan = await vow.read_plan(text);
+  asked = { at: Date.now(), request, said: [plan.say, ...plan.steps.map(stepWords)].filter(Boolean).join("; ") };
+  $("ask-text").value = ""; $("ask-go").disabled = true;
+  $("ask-text").placeholder = "Anything to change?";
   asking(false);
   askSay(plan.say || (plan.steps.length ? "" : "Nothing to do."));
   for (const step of plan.steps) {

@@ -1,0 +1,52 @@
+// What was started from Volyme lately (a Spotify playlist, a Sonos favourite), so the menu bar can start it again
+// with one press. Kept as CSV, newest first. Pure.
+
+pub const RECENTS: i64 = 6;
+
+pub struct Started {
+    kind: str,                   // "spotify" (id is the playlist's) or "favourite" (id is its name: its place can change)
+    id: str, name: str, art: str,
+}
+
+pub fn is_startable(kind: str) -> bool
+  example is_startable("spotify") and is_startable("favourite")
+  example not is_startable("")
+{
+    return kind == "spotify" or kind == "favourite";
+}
+
+pub fn started_from(text: str) -> List[Started] uses Alloc
+  example started_from("spotify,p1,\"Rain, slowly\",https://x\n")[0].name == "Rain, slowly"
+  example started_from("oops\nother,p1,a,b\n").len == 0
+{
+    var out = list(Started);
+    let rows = csv_rows(text);
+    for i in 0..json_len(rows, "") {
+        let kind = json_str(rows, f"{i}.0", "");
+        let id = json_str(rows, f"{i}.1", "");
+        if json_len(rows, f"{i}") == 4 and is_startable(kind) and id.len > 0 {
+            out.push(Started { kind: kind, id: id, name: json_str(rows, f"{i}.2", ""), art: json_str(rows, f"{i}.3", ""), });
+        }
+    }
+    return out;
+}
+
+// With s put first, once, and the oldest let go.
+pub fn started_with(all: List[Started], s: Started) -> List[Started] uses Alloc
+  example started_with(started_from("spotify,p1,A,\nspotify,p2,B,\n"), started_from("spotify,p2,B,\n")[0])[0].id == "p2"
+  example started_with(started_from("spotify,p1,A,\nspotify,p2,B,\n"), started_from("spotify,p2,B,\n")[0]).len == 2
+{
+    var out = list_of([s]);
+    for x in all {
+        if (x.kind != s.kind or x.id != s.id) and out.len < RECENTS { out.push(x); }
+    }
+    return out;
+}
+
+pub fn started_text(all: List[Started]) -> str uses Alloc
+  example started_text(started_from("spotify,p1,A,\n")) == "spotify,p1,A,\n"
+{
+    var out = "";
+    for s in all { out = f"{out}{csv_line(list_of([s.kind, s.id, s.name, s.art]))}\n"; }
+    return out;
+}

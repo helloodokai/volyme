@@ -297,6 +297,27 @@ pub fn spotify_trouble(status: i64, minutes: i64) -> str uses Alloc
 // A song as Spotify knows it; id "" when Spotify doesn't have it.
 pub struct Pick { id: str, title: str, artist: str, }
 
+// Whether Spotify's answer to a search holds that very song: one by the artist whose title is the same, give or take
+// what follows it ("- Remastered 2011", "(feat. X)").
+pub fn spotify_has(answer: str, title: str, artist: str) -> bool uses Alloc
+  example spotify_has("{\"tracks\":{\"items\":[{\"id\":\"a\",\"name\":\"Go - Live\",\"artists\":[{\"name\":\"PSB\"}]}]}}", "go", "psb")
+  example not spotify_has("{\"tracks\":{\"items\":[{\"id\":\"a\",\"name\":\"Stop\",\"artists\":[{\"name\":\"PSB\"}]}]}}", "Go", "PSB")
+  example not spotify_has("{\"tracks\":{\"items\":[{\"id\":\"a\",\"name\":\"Go\",\"artists\":[{\"name\":\"Other\"}]}]}}", "Go", "PSB")
+{
+    let want = title.trim().to_lower();
+    let who = artist.trim().to_lower();
+    for i in 0..json_len(answer, "tracks.items") {
+        let name = json_str(answer, f"tracks.items.{i}.name", "").trim().to_lower();
+        if name.len > 0 and (name.starts_with(want) or want.starts_with(name)) {
+            for j in 0..json_len(answer, f"tracks.items.{i}.artists") {
+                let by = json_str(answer, f"tracks.items.{i}.artists.{j}.name", "").trim().to_lower();
+                if by.len > 0 and (by == who or who.contains(by)) { return true; }
+            }
+        }
+    }
+    return false;
+}
+
 // Spotify's id for the app on the computer called name; "" if it isn't there or takes no commands. Only ever that
 // computer: another one signed in to the same account must not start playing.
 pub fn device_named(answer: str, name: str) -> str uses Alloc

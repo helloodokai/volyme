@@ -9,7 +9,7 @@ function bars(values, labels, title) {
   const most = Math.max(1, ...values);
   const box = el("div", "bars");
   values.forEach((v, i) => {
-    const col = el("div", "bar");
+    const col = el("div", "col");
     col.dataset.tip = `${labels[i]}: ${v} ${v === 1 ? "play" : "plays"}`;
     const fill = el("i"); fill.style.height = `${(v / most) * 100}%`;
     col.append(fill);

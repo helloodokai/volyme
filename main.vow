@@ -33,6 +33,8 @@ import "house";
 import "mac";
 import "lookup";
 import "local";
+import "ready";
+import "recents";
 
 pub struct FavoriteCard { index: i64, title: str, art: str, }
 // A room's queue, and which of its tracks is playing (-1 when the room is playing something else, like the radio).
@@ -727,32 +729,68 @@ fn not_played(why: str) -> Played uses Alloc { return Played { queued: 0, missin
 // Songs looked for on Spotify, in order; a pick's id is "" where Spotify doesn't have it. error is why none could be.
 struct Found { picks: List[Pick], error: str, }
 
+// Spotify's ids for songs looked for before, by song_key: a song is only ever searched for once, which keeps well
+// under Spotify's limit on how often an app may ask.
+fn ids_file() -> str uses Env, Alloc { return f"{cache_dir()}/spotify-ids.csv"; }
+
+fn known_ids() -> Map[str, str] uses Env, Fs(read) {
+    var out = map(str, str);
+    let rows = csv_rows(try_read_file(ids_file(), ""));
+    for i in 0..json_len(rows, "") {
+        let id = json_str(rows, f"{i}.2", "");
+        if id.len > 0 { out.set(song_key(json_str(rows, f"{i}.0", ""), json_str(rows, f"{i}.1", "")), id); }
+    }
+    return out;
+}
+
+fn keep_ids(picks: List[Pick]) uses Env, Fs {
+    var lines = "";
+    for p in picks {
+        if p.id.len > 0 { lines = f"{lines}{csv_line(list_of([p.title, p.artist, p.id]))}\n"; }
+    }
+    if lines.len > 0 {
+        make_dir(cache_dir());
+        append_file(ids_file(), lines);
+    }
+}
+
 fn find_songs(songs: str, token: str) -> Found uses Env, Fs, Clock, Net("api.spotify.com") timeout 20 {
     var picks = list(Pick);
-    let rest = spotify_rest_left();
-    if rest > 0 { return Found { picks: picks, error: spotify_trouble(429, rest), }; }
     if token.len == 0 { return Found { picks: picks, error: "Add your Spotify key in Settings first", }; }
-    let n = json_len(songs, "");
+    let ids = known_ids();
     var asks = list(HttpRequest);
-    for i in 0..n {
-        asks.push(HttpRequest { method: "GET", url: spotify_search_url(json_str(songs, f"{i}.title", ""), json_str(songs, f"{i}.artist", "")),
-                                headers: list_of([f"Authorization: Bearer {token}"]), body: "", });
+    for i in 0..json_len(songs, "") {
+        let title = json_str(songs, f"{i}.title", "");
+        let artist = json_str(songs, f"{i}.artist", "");
+        let id = ids.get_or(song_key(title, artist), "");
+        picks.push(Pick { id: id, title: title, artist: artist, });
+        if id.len == 0 { asks.push(HttpRequest { method: "GET", url: spotify_search_url(title, artist), headers: list_of([f"Authorization: Bearer {token}"]), body: "", }); }
     }
-    let found = http_all(asks);
+    if asks.len == 0 { return Found { picks: picks, error: "", }; }
+    let rest = spotify_rest_left();
+    let found = if rest > 0 { list(HttpResponse) } else { http_all(asks) };
     var refused = -1;                              // Spotify's status when it would not search, or -1
+    if rest > 0 { refused = 429; }
     for f in found {
         if not f.ok and refused < 0 { refused = f.status; spotify_rest(f); }
     }
-    if refused >= 0 and refused != 404 and found.len > 0 and not found[0].ok {
-        return Found { picks: picks, error: spotify_trouble(refused, spotify_rest_left()), };
+    if refused >= 0 and refused != 404 and (found.len == 0 or not found[0].ok) {
+        return Found { picks: list(Pick), error: spotify_trouble(refused, spotify_rest_left()), };
     }
-    for i in 0..n {
-        let artist = json_str(songs, f"{i}.artist", "");
-        var id = "";
-        if found[i].ok { id = spotify_pick(found[i].body, artist); }
-        picks.push(Pick { id: id, title: json_str(songs, f"{i}.title", ""), artist: artist, });
+    var at = 0;
+    var learnt = list(Pick);
+    var out = list(Pick);
+    for p in picks {
+        var id = p.id;
+        if id.len == 0 {
+            if found[at].ok { id = spotify_pick(found[at].body, p.artist); }
+            at += 1;
+            learnt.push(Pick { id: id, title: p.title, artist: p.artist, });
+        }
+        out.push(Pick { id: id, title: p.title, artist: p.artist, });
     }
-    return Found { picks: picks, error: "", };
+    keep_ids(learnt);
+    return Found { picks: out, error: "", };
 }
 
 // Adds songs to the end of a group's queue. start: the queue is empty and the music starts with the first of them,
@@ -1403,6 +1441,137 @@ fn listened_lately(at: str) -> str uses Env, Fs(read) {
         m += 1;
     }
     return out;
+}
+
+// --- ready: three sets lined up before you ask (ready.vow) ---
+
+// One answer for each room, day and part of the day.
+fn ready_file(room: str, at: str) -> str uses Env, Alloc {
+    return f"{cache_dir()}/ready/{at[0..10]}-{day_part(at)}-{track_key(room, "")}.txt";
+}
+
+pub struct Ready { sets: List[ReadySet], by: str, }
+
+// Every song you have saved or heard, to tell the ones you know.
+fn known_songs() -> Map[str, bool] uses Env, Fs(read) {
+    var mine = songs();
+    for p in plays() { mine.push(Song { saved: "", title: p.title, artist: p.artist, album: "", source: "", }); }
+    return song_keys(mine);
+}
+
+// The sets kept for this room at this part of the day; none until the model has lined some up. at is the page's
+// local time.
+pub fn ready_sets_for(room: str, at: str) -> Ready uses Env, Fs(read)
+  requires room.len > 0 and at.len >= 16
+{
+    let k = kept_from(try_read_file(ready_file(room, at), ""));
+    if k.text.len == 0 { return Ready { sets: list(ReadySet), by: "", }; }
+    return Ready { sets: ready_checked(ready_sets(k.text, list(PlaylistSong), known_songs(), song_keys(disliked())), map(str, bool)), by: k.by, };
+}
+
+// The songs the model chooses from by number; the same again when its answer is read, as long as nothing new has
+// been heard, so they are kept beside it.
+fn pool_for(room: str, at: str) -> Pool uses Env, Fs(read) {
+    return ready_pool(songs(), disliked(), collapse_repeats(plays()), room, day_part(at), date_add_days(at[0..10], -30));
+}
+fn pool_file(room: str, at: str) -> str uses Env, Alloc { return f"{ready_file(room, at)}.pool"; }
+
+// Starts the model on them (read it with stream_poll, then keep_ready). Unasked it only uses a model of your own:
+// "asked" in error means one that may cost money, so it waits to be asked. "few" with too little listening to go on.
+pub fn ready_start(room: str, at: str, asked: bool) -> NotesStart uses Proc, Env, Fs, Secret, Model
+  requires room.len > 0 and at.len >= 16
+{
+    let s = ai_settings();
+    let why = no_model(s);
+    if why.len > 0 { return no_notes(why); }
+    if not asked and not own_model(s) { return no_notes("asked"); }
+    let pool = pool_for(room, at);
+    if pool.songs.len < 2 * READY_SONGS { return no_notes("few"); }
+    make_dir(f"{cache_dir()}/ready");
+    write_file(pool_file(room, at), playlist_csv(pool.songs));
+    var habit = "";
+    for h in room_habits(room, at) {
+        if h.plays >= 3 { habit = habit_text(h); }
+    }
+    var cards = map(str, str);
+    for p in pool.songs {
+        let c = kept_card(p.title, p.artist);
+        if c.len > 0 { cards.set(f"{p.title}\n{p.artist}", c); }
+    }
+    let prompt = ready_prompt(room, f"{weekday_name(at[0..10])} {day_part(at)}", habit, pool, cards, taste());
+    let chat = chat_think(chat_model(chat_new(ready_system()), model_spec(s)), false);
+    return NotesStart { stream: chat_stream(chat_add(chat, "user", prompt)), cached: "", error: "", by: written_by(s, false), };
+}
+
+// The songs new to you that Spotify doesn't have: the model made them up, or mixed up who sang them. Asked four at
+// a time, only until a set has enough, and not at all while Spotify wants a rest; what wasn't asked counts as lost.
+fn made_up(sets: List[ReadySet]) -> Map[str, bool] uses Env, Fs, Clock, Secret, Net("accounts.spotify.com", "api.spotify.com") timeout 10 {
+    let ids = known_ids();
+    var lost = map(str, bool);
+    var learnt = list(Pick);
+    var token = "";
+    for s in sets {
+        var good = 0;
+        var i = 0;
+        while i < s.songs.len {
+            var batch = list(ReadySong);
+            while i < s.songs.len and batch.len < 4 {
+                let x = s.songs[i];
+                if x.known or ids.has(song_key(x.title, x.artist)) { good += 1; } else { batch.push(ReadySong { title: x.title, artist: x.artist, known: false, }); }
+                i += 1;
+            }
+            if batch.len > 0 and token.len == 0 and spotify_rest_left() == 0 { token = spotify_token(); }
+            let ask = good < READY_SONGS and token.len > 0 and spotify_rest_left() == 0;
+            var asks = list(HttpRequest);
+            for x in batch {
+                lost.set(song_key(x.title, x.artist), true);
+                if ask { asks.push(HttpRequest { method: "GET", url: spotify_search_url(x.title, x.artist), headers: list_of([f"Authorization: Bearer {token}"]), body: "", }); }
+            }
+            let found = if ask and asks.len > 0 { http_all(asks) } else { list(HttpResponse) };
+            for k in 0..found.len {
+                let x = batch[k];
+                if not found[k].ok { spotify_rest(found[k]); }
+                else if spotify_has(found[k].body, x.title, x.artist) {
+                    lost.remove(song_key(x.title, x.artist));
+                    learnt.push(Pick { id: spotify_pick(found[k].body, x.artist), title: x.title, artist: x.artist, });
+                    good += 1;
+                }
+            }
+        }
+    }
+    keep_ids(learnt);
+    return lost;
+}
+
+// Checks the model's answer and keeps the sets, letting go of the ones from days gone by.
+pub fn keep_ready(room: str, at: str, by: str, answer: str) -> Ready uses Env, Fs, Clock, Secret, Net("accounts.spotify.com", "api.spotify.com")
+  requires room.len > 0 and at.len >= 16
+{
+    let dir = f"{cache_dir()}/ready";
+    for f in list_dir(dir) {
+        if not f.starts_with(at[0..10]) { remove_file(f"{dir}/{f}"); }
+    }
+    let rows = csv_rows(try_read_file(pool_file(room, at), ""));
+    var pool = list(PlaylistSong);
+    for i in 1..json_len(rows, "") { pool.push(PlaylistSong { title: json_str(rows, f"{i}.0", ""), artist: json_str(rows, f"{i}.1", ""), }); }
+    let sets = ready_sets(answer, pool, known_songs(), song_keys(disliked()));
+    let good = ready_checked(sets, made_up(sets));
+    if good.len > 0 { write_file(ready_file(room, at), kept_text(KeptNotes { by: by, text: ready_text(good), })); }
+    return ready_sets_for(room, at);
+}
+
+// --- started lately, for the menu bar to start again (recents.vow) ---
+
+fn started_file() -> str uses Env, Alloc { return f"{config_dir()}/started.csv"; }
+
+pub fn started() -> List[Started] uses Env, Fs(read) { return started_from(try_read_file(started_file(), "")); }
+
+pub fn note_started(kind: str, id: str, name: str, art: str) -> bool uses Env, Fs
+  requires is_startable(kind) and id.len > 0
+{
+    make_dir(config_dir());
+    write_file(started_file(), started_text(started_with(started(), Started { kind: kind, id: id, name: name, art: art, })));
+    return true;
 }
 
 // Starts the model on a plan for the request (read it with stream_poll, then read_plan). house is the rooms as the

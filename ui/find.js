@@ -35,6 +35,7 @@ function renderFind() {
   $("radio-open").textContent = tuned ? "Stop radio" : "Start radio";
   $("radio-need").hidden = !song || radioReady();
   $("playlist-open").hidden = !song;
+  renderReady();
 }
 
 onArrive("find", { open: async () => {
@@ -42,6 +43,7 @@ onArrive("find", { open: async () => {
   const s = await vow.ai_settings().catch(() => null);
   modelReady = !s || Boolean(s.model);
   renderFind();
+  if (modelReady) getReady();
   if (modelReady && matchMedia("(hover: hover)").matches) $("ask-text").focus();
 }, close: stopAsking });
 

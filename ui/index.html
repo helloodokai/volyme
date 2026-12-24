@@ -63,7 +63,11 @@
       <h1 id="title"></h1>
       <p class="artist" id="artist"></p>
       <p class="album" id="album"></p>
-      <button class="pick" id="pick" hidden>Choose something to play</button>
+      <div class="picks" id="picks" hidden>
+        <button class="pick" id="pick-ready"></button>
+        <button class="pick" id="pick">Choose something</button>
+        <p class="pick-why" id="pick-why"></p>
+      </div>
       <p class="dj" id="dj" hidden></p>
       <div class="pills">
         <button class="verdict keep" id="keep" aria-label="Save song" data-tip="Save  +"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
@@ -450,6 +454,10 @@
     <p class="ask-said" id="ask-said" hidden></p>
     <ul class="ask-steps" id="ask-steps"></ul>
   </div>
+  <section class="ready" id="ready" data-vow-nodrag hidden>
+    <header><h3 id="ready-title"></h3><button class="link" id="ready-again">Line up others</button></header>
+    <div class="sets" id="ready-sets" aria-live="polite"></div>
+  </section>
   <div class="ways" data-vow-nodrag>
     <section class="way">
       <h3>More like this song</h3>
@@ -515,6 +523,7 @@
 <script src="radio.js"></script>
 <script src="ask.js"></script>
 <script src="find.js"></script>
+<script src="ready.js"></script>
 <script src="player.js"></script>
 <script src="tips.js"></script>
 </body>

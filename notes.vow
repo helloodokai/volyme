@@ -261,6 +261,18 @@ pub fn no_model(s: AiSettings) -> str
     return if s.model.len == 0 { "model" } else { "" };
 }
 
+// Whether asking costs nothing: the model on this Mac, or an Ollama that isn't its paid service or a model it runs elsewhere.
+pub fn own_model(s: AiSettings) -> bool
+  example own_model(settings_from("up\n\n\nsearch\n"))
+  example own_model(settings_from("ollama\nhttp://h:1\ngemma4\nsearch\n"))
+  example not own_model(settings_from("ollama\nhttp://h:1\ngpt-oss:120b-cloud\nsearch\n"))
+  example not own_model(settings_from("ollama\nhttps://ollama.com\ngemma4\nsearch\n"))
+  example not own_model(settings_from("openai\n\ngpt\nsearch\n"))
+{
+    if s.provider == "up" { return true; }
+    return s.provider == "ollama" and not s.address.contains("ollama.com") and not s.model.ends_with("cloud");
+}
+
 // Notes as kept on disk: who wrote them on the first line ("by: ..."), then the notes.
 pub struct KeptNotes { by: str, text: str, }
 
