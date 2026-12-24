@@ -14,7 +14,7 @@ const scenes = new Map();          // song -> its scene, for this run
 
 const SHOW_VERTEX = `
 attribute vec4 seed;
-uniform float time, beat, level, bass, was, form, pour, aspect, dot, head, bands[32];
+uniform float time, beat, bass, was, form, pour, aspect, dot, head, bands[32];
 uniform sampler2D past;
 varying float tone, glow;
 const float TAU = 6.2831853;
@@ -151,7 +151,8 @@ void main() {
   float d = length(gl_PointCoord - .5) * 2.;
   float a = smoothstep(1., .0, d); a = a * a * .75 + smoothstep(.45, .2, d) * .55;
   vec3 ink = tone < .5 ? mix(deep, mid, tone * 2.) : mix(mid, high, tone * 2. - 1.);
-  gl_FragColor = vec4(ink * a * glow * dim, 0.);                // light only: it covers nothing
+  vec3 light = min(ink * a * glow * dim, 1.);
+  gl_FragColor = vec4(light, max(light.r, max(light.g, light.b)));   // as solid as it is bright: WebKit drops light with no body, and any more would darken what is behind
 }`;
 
 // The graphics chip made ready, once; null where there is none (the scene's colours still fill the window)
@@ -176,7 +177,7 @@ function showGl() {
   gl.vertexAttribPointer(a, 4, gl.FLOAT, false, 0, 0);
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE, gl.ONE);                                   // light adds up
-  show.at = Object.fromEntries(["time", "beat", "level", "bass", "was", "form", "pour", "aspect", "dot", "head", "bands", "deep", "mid", "high", "dim"].map(n => [n, gl.getUniformLocation(program, n)]));
+  show.at = Object.fromEntries(["time", "beat", "bass", "was", "form", "pour", "aspect", "dot", "head", "bands", "deep", "mid", "high", "dim"].map(n => [n, gl.getUniformLocation(program, n)]));
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);                         // the last two seconds of sound, a row for each look
   gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, EAR_BANDS, PAST, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, new Uint8Array(EAR_BANDS * PAST));
@@ -314,7 +315,7 @@ function drawShow(now) {
   gl.clearColor(0, 0, 0, 0);
   gl.clear(gl.COLOR_BUFFER_BIT);
   const set = (name, v) => gl.uniform1f(show.at[name], v);
-  set("time", show.time + 20); set("beat", show.beat); set("level", level); set("bass", mean([...show.bands.subarray(0, 9)])); set("head", (now / 1000 * PAST_HZ - 1) % PAST); gl.uniform1fv(show.at.bands, show.bands); set("was", show.was); set("form", show.form); set("pour", show.pour);
+  set("time", show.time + 20); set("beat", show.beat); set("bass", mean([...show.bands.subarray(0, 9)])); set("head", (now / 1000 * PAST_HZ - 1) % PAST); gl.uniform1fv(show.at.bands, show.bands); set("was", show.was); set("form", show.form); set("pour", show.pour);
   set("aspect", w / h); set("dot", Math.max(3, h / dpr / 165) * dpr); set("dim", on ? 1 : .55);
   // the deepest ink is the ground's; on the points it is lifted towards the middle one, or it could not be seen
   const [deep, mid, high] = show.ink, lit = [mixRgb(deep, mid, .55), mid, high];

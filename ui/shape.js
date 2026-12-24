@@ -215,7 +215,9 @@ function drawShape() {
   // the songs: yours in their own colours, near the line where they fit it; rings are kept for new ones
   const beads = svg("g", { class: "beads" }, box), sent = eve.sent.map(s => ({ ...s, song: mm.songs.find(m => sameSong(m, s)), sent: true }));
   const next = songsAlong(eve.on ? (sent.at(-1)?.min ?? 0) + SONG_MIN : 0), now = eve.on && shapeGroup()?.track;
+  const packed = (R - L) * SONG_MIN / eve.minutes < 13;               // a long evening: only the songs there are, or the rings hide the line
   for (const s of [...sent, ...next]) {
+    if (packed && s.fresh && !s.sent) continue;
     const line = feelAt(s.min).e, own = s.song?.card ? s.song.card.scores.energy : line, e = line + (own - line) * .45;
     const here = now && s.title && sameSong(s, now);
     const c = svg("circle", { cx: x(s.min).toFixed(1), cy: y(e).toFixed(1), r: here ? 6.5 : s.fresh ? 3.6 : 4.6, class: `bead${s.fresh ? " fresh" : ""}${s.sent ? " sent" : ""}${here ? " here" : ""}`,
