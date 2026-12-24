@@ -12,14 +12,20 @@ let radio = radioFresh();
 let radioBusy = false, radioChecked = 0, radioSaid = "", radioSaidTimer = 0;
 
 function radioFresh() {
-  return { on: false, group: "", seed: "", had: [], skipped: [], nudges: [], mix: localStorage.getItem("volyme.radio-mix") || "mixed",
-           top: [], cur: null, curAt: 0, strays: 0, line: [] };   // line: what was lined up, in order, for a room that can't say
+  return { on: false, group: "", seed: "", had: [], lost: [], skipped: [], nudges: [], mix: localStorage.getItem("volyme.radio-mix") || "mixed",
+           top: [], cur: null, curAt: 0, strays: 0, line: [] };   // lost: named by the model, but not on Spotify; line: what was lined up, in order, for a room that can't say
 }
 function radioKeep() { localStorage.setItem(RADIO_KEY, JSON.stringify(radio)); }
 try { const kept = JSON.parse(localStorage.getItem(RADIO_KEY) || "null"); if (kept && kept.on) radio = { ...radioFresh(), ...kept }; } catch (e) {}
 
 const radioReady = () => typeof spotifyAccount !== "undefined" && spotifyAccount !== "nokey";
-const sameSong = (a, b) => a.title.toLowerCase() === b.title.toLowerCase() && (a.artist || "").toLowerCase() === (b.artist || "").toLowerCase();
+// Speakers and Spotify name a song in slightly different ways: who else is on it and which pressing it is don't count (match.vow)
+const songWords = t => (t || "").toLowerCase().replace(/['’]/g, "").replace(/\s*(?:[([]|\s[-–/]\s|\s)(?:feat|ft|featuring)\b.*$/, "")
+  .replace(/\s*(?:[([]|\s[-–/]\s)(?:[\d\s]*remaster(?:ed)?[\d\s]*|radio edit|single version|album version|original mix|mono|stereo)[)\]]?\s*$/, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+const sameSong = (a, b) => {
+  const x = (a.artist || "").toLowerCase(), y = (b.artist || "").toLowerCase();
+  return (songWords(a.title) || a.title) === (songWords(b.title) || b.title) && (x.includes(y) || y.includes(x));
+};
 const radioHad = t => radio.had.some(x => sameSong(x, t));
 
 // What the model is told: the station, with what you saved, liked and turned down among its songs worked out now.
@@ -28,7 +34,7 @@ function radioStation() {
   const liked = radio.had.filter(x => spotifyLikes.get(`${x.title}\n${x.artist}`)?.liked);
   const kept = [...mine(savedSongs), ...liked];
   const nope = mine(dislikedSongs);
-  return { seed: radio.seed, had: radio.had, skipped: [...radio.skipped, ...nope], kept, nudges: radio.nudges, mix: radio.mix, top: radio.top };
+  return { seed: radio.seed, had: [...radio.lost, ...radio.had], skipped: [...radio.skipped, ...nope], kept, nudges: radio.nudges, mix: radio.mix, top: radio.top };
 }
 
 // The next ten songs, as the model names them and Volyme keeps them (new to the station, none you turned down).
@@ -46,6 +52,14 @@ async function radioBatch() {
   const songs = await vow.radio_songs(text, station).catch(() => []);
   if (!songs.length) throw new Error("The model had no songs to add");
   return songs;
+}
+
+// What the station has had is what the room was sent, by its real names
+function radioSent(songs, r) {
+  const sent = asSent(songs, r), names = list => list.map(({ title, artist }) => ({ title, artist })), plays = names(thatPlay(sent));
+  radio.line.push(...plays);
+  radio.had.push(...plays);
+  radio.lost.push(...names(sent.filter(s => s.lost)));
 }
 
 function radioSay(text, linger) {
@@ -72,12 +86,13 @@ async function radioStart(g, seed, { first = null, keep = false } = {}) {
     const batch = await radioBatch();
     const songs = first ? [first, ...batch] : batch;
     let r;
+    await inOrder(g);
     const at = keep ? await queueSpot(g) : -1;
-    if (at >= 0) r = await vow.queue_songs(g.host, g.id, JSON.stringify(batch), at + 1);
-    else r = await vow.play_songs(g.host, g.id, JSON.stringify(songs));
+    if (at >= 0) r = await vow.queue_songs(g.host, g.id, songJson(batch), at + 1);
+    else r = await vow.play_songs(g.host, g.id, songJson(songs));
     if (r.error) throw new Error(r.error);
-    radio.line = at >= 0 ? [{ title: g.track.title, artist: g.track.artist }, ...batch] : songs;
-    radio.had.push(...batch);
+    radio.line = at >= 0 ? [{ title: g.track.title, artist: g.track.artist }] : [];
+    radioSent(at >= 0 ? batch : songs, r);
     radioKeep();
     radioSay(`${r.queued} songs on the way${r.missing ? `, ${r.missing} not on Spotify` : ""}`, 6000);
     return true;
@@ -124,10 +139,10 @@ async function radioMore(g, replace) {
     const batch = await radioBatch();
     let keep = -1;
     if (replace) { const at = await queueSpot(g); if (at >= 0) keep = at + 1; }
-    const r = await vow.queue_songs(g.host, g.id, JSON.stringify(batch), keep);
+    const r = await vow.queue_songs(g.host, g.id, songJson(batch), keep);
     if (r.error) throw new Error(r.error);
-    radio.line = [...(replace && radio.cur ? [radio.cur] : radio.line), ...batch];
-    radio.had.push(...batch);
+    if (replace && radio.cur) radio.line = [radio.cur];
+    radioSent(batch, r);
     radioKeep();
     if (replace) radioSay("Next songs changed", 5000);
   } catch (e) {

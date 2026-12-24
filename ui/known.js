@@ -31,7 +31,9 @@ async function drainKnown() {
 
 // the row's look for a song: faded and marked if MusicBrainz does not know it
 function markKnown(row, s) {
-  if (known.get(knownKey(s)) !== 0) return;
+  if (known.get(knownKey(s)) === 0) markLost(row, "Not found on MusicBrainz");
+}
+function markLost(row, why) {
   row.classList.add("unknown");
-  row.querySelector(".what").append(el("small", "flag", "Not found on MusicBrainz"));
+  row.querySelector(".what").append(el("small", "flag", why));
 }

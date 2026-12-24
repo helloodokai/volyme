@@ -655,7 +655,8 @@ pub fn play_spotify_list(host: str, coordinator: str, id: str, name: str) -> str
     return "The speaker would not play it";
 }
 
-pub struct MadeList { added: i64, missing: i64, url: str, error: str, }
+// songs: as Spotify names them, in order; id "" for one it does not have.
+pub struct MadeList { added: i64, missing: i64, url: str, error: str, songs: List[Pick], }
 
 // Whether a song is in the signed-in person's Liked Songs on Spotify (see SpotifyLike).
 // The loop in main asks Spotify (see web lookups below); this answers only if a call reaches it some other way.
@@ -678,39 +679,36 @@ pub fn set_spotify_like(id: str, liked: bool) -> str uses Secret, Net("accounts.
 
 // Saves songs (a JSON list of {title, artist}) as a new private playlist on the signed-in person's Spotify, each
 // found by title and artist. error is "signin" (not signed in), "again" (signed in before Volyme could make
-// playlists), "none" (none of them found) or what Spotify said.
-pub fn save_to_spotify(name: str, songs: str) -> MadeList uses Secret, Net("accounts.spotify.com", "api.spotify.com") timeout 10
+// playlists), "none" (none of them found) or why Spotify didn't take it, in words.
+pub fn save_to_spotify(name: str, songs: str) -> MadeList uses Env, Fs, Clock, Secret, Net("accounts.spotify.com", "api.spotify.com") timeout 20
   requires name.trim().len > 0
 {
     let me = spotify_user();
-    if me.token.len == 0 { return MadeList { added: 0, missing: 0, url: "", error: "signin", }; }
-    if not has_scope(me.scope, "playlist-modify-private") { return MadeList { added: 0, missing: 0, url: "", error: "again", }; }
-    let bearer = f"Authorization: Bearer {me.token}";
-    let n = json_len(songs, "");
-    var asks = list(HttpRequest);
-    for i in 0..n {
-        asks.push(HttpRequest { method: "GET", url: spotify_search_url(json_str(songs, f"{i}.title", ""), json_str(songs, f"{i}.artist", "")),
-                                headers: list_of([bearer]), body: "", });
-    }
-    let found = http_all(asks);
+    if me.token.len == 0 { return not_made("signin", list(Pick)); }
+    if not has_scope(me.scope, "playlist-modify-private") { return not_made("again", list(Pick)); }
+    let found = find_songs(songs, me.token);
+    if found.error.len > 0 { return not_made(found.error, list(Pick)); }
     var ids = list(str);
-    for i in 0..n {
-        if found[i].ok {
-            let id = spotify_pick(found[i].body, json_str(songs, f"{i}.artist", ""));
-            if id.len > 0 and ids.len < 100 { ids.push(id); }
-        }
-    }
-    if ids.len == 0 { return MadeList { added: 0, missing: n, url: "", error: "none", }; }
-    let json = list_of([bearer, "Content-Type: application/json"]);
+    for p in found.picks { if p.id.len > 0 and ids.len < 100 { ids.push(p.id); } }
+    if ids.len == 0 { return not_made("none", found.picks); }
+    let json = list_of([f"Authorization: Bearer {me.token}", "Content-Type: application/json"]);
     let made = http_request("POST", "https://api.spotify.com/v1/me/playlists", json, new_list_body(name.trim(), "Made in Volyme"));
     let id = json_str(made.body, "id", "");
-    if not made.ok or id.len == 0 { return MadeList { added: 0, missing: n, url: "", error: f"spotify {made.status}", }; }
+    if not made.ok or id.len == 0 { return not_made(refused_words(made), found.picks); }
     let added = http_request("POST", f"https://api.spotify.com/v1/playlists/{id}/items", json, add_items_body(ids));
-    if not added.ok { return MadeList { added: 0, missing: n, url: "", error: f"spotify {added.status}", }; }
-    return MadeList { added: ids.len, missing: n - ids.len, url: json_str(made.body, "external_urls.spotify", ""), error: "", };
+    if not added.ok { return not_made(refused_words(added), found.picks); }
+    return MadeList { added: ids.len, missing: found.picks.len - ids.len, url: json_str(made.body, "external_urls.spotify", ""), error: "", songs: found.picks, };
 }
 
-pub struct Played { queued: i64, missing: i64, error: str, }
+fn not_made(why: str, songs: List[Pick]) -> MadeList uses Alloc { return MadeList { added: 0, missing: songs.len, url: "", error: f"{why}", songs: songs, }; }
+
+fn refused_words(r: HttpResponse) -> str uses Env, Fs, Clock {
+    spotify_rest(r);
+    return spotify_trouble(r.status, spotify_rest_left());
+}
+
+// songs: what was asked for, in order, each named as the song that will play; id "" for one left out.
+pub struct Played { queued: i64, missing: i64, error: str, songs: List[Pick], }
 
 // Plays songs (a JSON list of {title, artist}) on the group led by coordinator (whose address is host), in place
 // of its queue: each is found on Spotify and played through the household's own Spotify account on Sonos, or in
@@ -749,53 +747,51 @@ pub fn queue_songs(host: str, coordinator: str, songs: str, keep: i64) -> Played
     return fill_queue(host, coordinator, found.picks, false, 0);
 }
 
-fn not_played(why: str) -> Played uses Alloc { return Played { queued: 0, missing: 0, error: f"{why}", }; }
+fn not_played(why: str) -> Played uses Alloc { return Played { queued: 0, missing: 0, error: f"{why}", songs: list(Pick), }; }
 
 // Songs looked for on Spotify, in order; a pick's id is "" where Spotify doesn't have it. error is why none could be.
 struct Found { picks: List[Pick], error: str, }
 
-// Spotify's ids for songs looked for before, by song_key: a song is only ever searched for once, which keeps well
-// under Spotify's limit on how often an app may ask.
+// Songs found on Spotify before, by the song_key they were asked for with: a song is only ever searched for once,
+// which keeps well under Spotify's limit on how often an app may ask. Each line is the title and artist asked for,
+// then Spotify's id, title and artist. Lines from before 1.30.2 stop at the id; those were matched by artist alone,
+// so they are not believed.
 fn ids_file() -> str uses Env, Alloc { return f"{cache_dir()}/spotify-ids.csv"; }
 
-fn known_ids() -> Map[str, str] uses Env, Fs(read) {
-    var out = map(str, str);
+fn found_before() -> Map[str, Pick] uses Env, Fs(read) {
+    var out = map(str, Pick);
     let rows = csv_rows(try_read_file(ids_file(), ""));
     for i in 0..json_len(rows, "") {
-        let id = json_str(rows, f"{i}.2", "");
-        if id.len > 0 { out.set(song_key(json_str(rows, f"{i}.0", ""), json_str(rows, f"{i}.1", "")), id); }
+        let real = json_str(rows, f"{i}.3", "");
+        if real.len > 0 { out.set(song_key(json_str(rows, f"{i}.0", ""), json_str(rows, f"{i}.1", "")), Pick { id: json_str(rows, f"{i}.2", ""), title: real, artist: json_str(rows, f"{i}.4", ""), }); }
     }
     return out;
 }
 
-fn keep_ids(picks: List[Pick]) uses Env, Fs {
-    var lines = "";
-    for p in picks {
-        if p.id.len > 0 { lines = f"{lines}{csv_line(list_of([p.title, p.artist, p.id]))}\n"; }
-    }
+fn id_line(title: str, artist: str, p: Pick) -> str uses Alloc { return f"{csv_line(list_of([title, artist, p.id, p.title, p.artist]))}\n"; }
+
+fn keep_ids(lines: str) uses Env, Fs {
     if lines.len > 0 {
         make_dir(cache_dir());
         append_file(ids_file(), lines);
     }
 }
 
+// Finds songs (a JSON list of {title, artist}) on Spotify: one pick for each, in order. Two names for one song are
+// one song, so the second has no id.
 fn find_songs(songs: str, token: str) -> Found uses Env, Fs, Clock, Net("api.spotify.com") timeout 20 {
-    var picks = list(Pick);
-    if token.len == 0 { return Found { picks: picks, error: "Add your Spotify key in Settings first", }; }
-    let ids = known_ids();
+    if token.len == 0 { return Found { picks: list(Pick), error: "Add your Spotify key in Settings first", }; }
+    let before = found_before();
     var asks = list(HttpRequest);
     for i in 0..json_len(songs, "") {
         let title = json_str(songs, f"{i}.title", "");
         let artist = json_str(songs, f"{i}.artist", "");
-        let id = ids.get_or(song_key(title, artist), "");
-        picks.push(Pick { id: id, title: title, artist: artist, });
-        if id.len == 0 { asks.push(HttpRequest { method: "GET", url: spotify_search_url(title, artist), headers: list_of([f"Authorization: Bearer {token}"]), body: "", }); }
+        if not before.has(song_key(title, artist)) { asks.push(HttpRequest { method: "GET", url: spotify_search_url(title, artist), headers: list_of([f"Authorization: Bearer {token}"]), body: "", }); }
     }
-    if asks.len == 0 { return Found { picks: picks, error: "", }; }
     let rest = spotify_rest_left();
-    let found = if rest > 0 { list(HttpResponse) } else { http_all(asks) };
+    let found = if rest > 0 or asks.len == 0 { list(HttpResponse) } else { http_all(asks) };
     var refused = -1;                              // Spotify's status when it would not search, or -1
-    if rest > 0 { refused = 429; }
+    if rest > 0 and asks.len > 0 { refused = 429; }
     for f in found {
         if not f.ok and refused < 0 { refused = f.status; spotify_rest(f); }
     }
@@ -803,16 +799,22 @@ fn find_songs(songs: str, token: str) -> Found uses Env, Fs, Clock, Net("api.spo
         return Found { picks: list(Pick), error: spotify_trouble(refused, spotify_rest_left()), };
     }
     var at = 0;
-    var learnt = list(Pick);
+    var learnt = "";
     var out = list(Pick);
-    for p in picks {
-        var id = p.id;
-        if id.len == 0 {
-            if found[at].ok { id = spotify_pick(found[at].body, p.artist); }
+    var had = map(str, bool);
+    for i in 0..json_len(songs, "") {
+        let title = json_str(songs, f"{i}.title", "");
+        let artist = json_str(songs, f"{i}.artist", "");
+        var p = Pick { id: "", title: "", artist: "", };
+        if before.has(song_key(title, artist)) { p = before.get(song_key(title, artist)); }
+        else {
+            if found[at].ok { p = spotify_pick(found[at].body, title, artist); }
             at += 1;
-            learnt.push(Pick { id: id, title: p.title, artist: p.artist, });
+            if p.id.len > 0 { learnt = f"{learnt}{id_line(title, artist, p)}"; }
         }
-        out.push(Pick { id: id, title: p.title, artist: p.artist, });
+        if p.id.len == 0 { out.push(Pick { id: "", title: title, artist: artist, }); }
+        else if had.has(p.id) { out.push(Pick { id: "", title: p.title, artist: p.artist, }); }
+        else { had.set(p.id, true); out.push(p); }
     }
     keep_ids(learnt);
     return Found { picks: out, error: "", };
@@ -826,14 +828,14 @@ fn fill_queue(host: str, coordinator: str, picks: List[Pick], start: bool, posit
     if sn.len == 0 { sn = spotify_sn(browse(host, "Q:0")); }
     if sn.len == 0 { sn = "1"; }
     var queued = 0;
-    var missing = 0;
+    var songs = list(Pick);
     for p in picks {
         var added = false;
         if p.id.len > 0 {
             let add = f"{zero()}{soap_arg("EnqueuedURI", spotify_uri(p.id, sn))}{soap_arg("EnqueuedURIMetaData", spotify_meta(p.id, p.title, p.artist))}<DesiredFirstTrackNumberEnqueued>0</DesiredFirstTrackNumberEnqueued><EnqueueAsNext>0</EnqueueAsNext>";
             added = send(host, Service.Transport, "AddURIToQueue", add);
         }
-        if added { queued += 1; } else { missing += 1; }
+        if added { queued += 1; songs.push(p); } else { songs.push(Pick { id: "", title: p.title, artist: p.artist, }); }
         if added and start and queued == 1 {
             send(host, Service.Transport, "SetAVTransportURI", f"{zero()}{soap_arg("CurrentURI", f"x-rincon-queue:{coordinator}#0")}<CurrentURIMetaData></CurrentURIMetaData>");
             send(host, Service.Transport, "Seek", f"{zero()}<Unit>TRACK_NR</Unit><Target>1</Target>");
@@ -841,8 +843,9 @@ fn fill_queue(host: str, coordinator: str, picks: List[Pick], start: bool, posit
             if position > 0 { send(host, Service.Transport, "Seek", f"{zero()}<Unit>REL_TIME</Unit>{soap_arg("Target", seconds_hms(position))}"); }
         }
     }
-    if queued == 0 { return Played { queued: 0, missing: missing, error: "None of these are on Spotify, or Sonos has no Spotify account", }; }
-    return Played { queued: queued, missing: missing, error: "", };
+    var why = "";
+    if queued == 0 { why = "None of these are on Spotify, or Sonos has no Spotify account"; }
+    return Played { queued: queued, missing: picks.len - queued, error: why, songs: songs, };
 }
 
 // --- playing in Spotify's app on this Mac, and moving music between it and the rooms ---
@@ -898,9 +901,12 @@ fn play_picks_here(m: MacPlayer, found: Found, position: i64) -> Played uses Env
     var ids = list(str);
     for p in found.picks { if p.id.len > 0 { ids.push(p.id); } }
     let missing = found.picks.len - ids.len;
-    if ids.len == 0 { return Played { queued: 0, missing: missing, error: "None of these are on Spotify", }; }
-    tell_player(m, "PUT", f"/shuffle?state=false&device_id={m.device}", "");
-    return Played { queued: ids.len, missing: missing, error: play_here(m, play_body(ids, position)), };
+    if ids.len == 0 { return Played { queued: 0, missing: missing, error: "None of these are on Spotify", songs: found.picks, }; }
+    let off = f"/shuffle?state=false&device_id={m.device}";
+    let asleep = tell_player(m, "PUT", off, "").len > 0;            // an app that has played nothing yet has no shuffle to turn off
+    let why = play_here(m, play_body(ids, position));
+    if asleep and why.len == 0 { tell_player(m, "PUT", off, ""); }
+    return Played { queued: ids.len, missing: missing, error: why, songs: found.picks, };
 }
 
 // More songs for this Mac: after what is lined up already or, with instead, in place of it. Spotify can't take songs
@@ -916,18 +922,18 @@ fn queue_here(songs: str, instead: bool) -> Played uses Env, Fs, Proc, Clock, Se
         var picks = list_of([now.picks[0]]);
         for p in found.picks { picks.push(p); }
         let r = play_picks_here(m, Found { picks: picks, error: "", }, now.position);
-        return Played { queued: r.queued - 1, missing: r.missing, error: r.error, };
+        return Played { queued: r.queued - 1, missing: r.missing, error: r.error, songs: found.picks, };
     }
     var queued = 0;
     for p in found.picks {
         if p.id.len > 0 {
             let said = tell_player(m, "POST", f"/queue?uri=spotify%3Atrack%3A{p.id}&device_id={m.device}", "");
-            if said.len > 0 { return Played { queued: queued, missing: found.picks.len - queued, error: said, }; }
+            if said.len > 0 { return Played { queued: queued, missing: found.picks.len - queued, error: said, songs: found.picks, }; }
             queued += 1;
         }
     }
-    if queued == 0 { return Played { queued: 0, missing: found.picks.len, error: "None of these are on Spotify", }; }
-    return Played { queued: queued, missing: found.picks.len - queued, error: "", };
+    if queued == 0 { return Played { queued: 0, missing: found.picks.len, error: "None of these are on Spotify", songs: found.picks, }; }
+    return Played { queued: queued, missing: found.picks.len - queued, error: "", songs: found.picks, };
 }
 
 // The song this Mac's Spotify is on, how far in, and those after it. Never empty without an error.
@@ -1531,9 +1537,9 @@ pub fn ready_start(room: str, at: str, asked: bool) -> NotesStart uses Proc, Env
 // The songs new to you that Spotify doesn't have: the model made them up, or mixed up who sang them. Asked four at
 // a time, only until a set has enough, and not at all while Spotify wants a rest; what wasn't asked counts as lost.
 fn made_up(sets: List[ReadySet]) -> Map[str, bool] uses Env, Fs, Clock, Secret, Net("accounts.spotify.com", "api.spotify.com") timeout 10 {
-    let ids = known_ids();
+    let ids = found_before();
     var lost = map(str, bool);
-    var learnt = list(Pick);
+    var learnt = "";
     var token = "";
     for s in sets {
         var good = 0;
@@ -1555,10 +1561,11 @@ fn made_up(sets: List[ReadySet]) -> Map[str, bool] uses Env, Fs, Clock, Secret, 
             let found = if ask and asks.len > 0 { http_all(asks) } else { list(HttpResponse) };
             for k in 0..found.len {
                 let x = batch[k];
-                if not found[k].ok { spotify_rest(found[k]); }
-                else if spotify_has(found[k].body, x.title, x.artist) {
+                if not found[k].ok { spotify_rest(found[k]); continue; }
+                let p = spotify_pick(found[k].body, x.title, x.artist);
+                if p.id.len > 0 {
                     lost.remove(song_key(x.title, x.artist));
-                    learnt.push(Pick { id: spotify_pick(found[k].body, x.artist), title: x.title, artist: x.artist, });
+                    learnt = f"{learnt}{id_line(x.title, x.artist, p)}";
                     good += 1;
                 }
             }
@@ -2058,12 +2065,13 @@ pub fn spotify_top_tracks() -> TopTracks uses Env, Fs, Clock, Secret, Net("accou
     return TopTracks { songs: spotify_top(r.body), error: "", };
 }
 
-// Writes the playlist to Downloads as "Playlist from TITLE 2026-12-15.csv" (or .txt) and gives its path.
-pub fn export_playlist(format: str, title: str, artist: str, answer: str) -> str uses Env, Fs, Clock
+// Writes the playlist (a JSON list of {title, artist}) to Downloads as "Playlist from TITLE 2026-12-15.csv" (or .txt) and gives its path.
+pub fn export_playlist(format: str, title: str, songs_json: str) -> str uses Env, Fs, Clock
   requires format == "csv" or format == "txt"
   requires title.len > 0
 {
-    let songs = playlist_from(title, artist, answer);
+    var songs = list(PlaylistSong);
+    for i in 0..json_len(songs_json, "") { songs.push(PlaylistSong { title: json_str(songs_json, f"{i}.title", ""), artist: json_str(songs_json, f"{i}.artist", ""), }); }
     let dir = f"{home()}/Downloads";
     make_dir(dir);
     let path = f"{dir}/Playlist from {file_safe(title)} {today_utc()}.{format}";
@@ -2317,7 +2325,7 @@ pub fn song_link(service: str, title: str, artist: str) -> str
     if service == "apple" {
         let r = http_request("GET", cover_search_url(title, artist), list(str), "");
         if r.ok {
-            let page = apple_track_url(r.body, artist);
+            let page = apple_track_url(r.body, title, artist);
             if page.len > 0 { return page; }
         }
     }
@@ -2621,7 +2629,7 @@ fn step_liked(e: LoopEvent, was: Lookup, ok: bool) -> Next uses Secret, Ui, Net,
         return wait_for(job, l);
     }
     if l.step == 2 {
-        let id = spotify_pick(e.text, l.artist);
+        let id = spotify_pick(e.text, l.title, l.artist).id;
         if not ok { reply(l.call, liked_json("", false, liked_failed(e.code))); return answered(l); }   // ask again next time
         if id.len == 0 { reply(l.call, liked_json("", false, "")); return answered(l); }
         l.found = id;

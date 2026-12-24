@@ -285,23 +285,24 @@ onArrive("saved", { open: () => { $("exported").hidden = true; } });
 $("spl-find").oninput = () => { renderLibrary(); if (!$("lib-spotify").hidden) renderSpotifyLists(); };
 $("spl-find").onkeydown = e => e.stopPropagation();
 
-$("playlist-play").onclick = () => { const g = current(); if (g) playList(g, `More like ${list.track.title}`, list.songs); };
+$("playlist-play").onclick = () => { const g = current(); if (g) nameList(songs => playList(g, `More like ${list.track.title}`, songs)); };
 $("mm-play").onclick = () => { const g = current(); if (g) playList(g, spotWords(mm.spot), mm.picks); };
 
-// Saves songs as a new private playlist on your Spotify; the button says how it went.
+// Saves songs as a new private playlist on your Spotify; the button says how it went. Gives the songs as sent.
 async function saveSongs(button, name, songs) {
-  if (!songs.length) return;
+  if (!songs.length) return { sent: [] };
   const label = button.textContent;
   button.disabled = true; button.textContent = "Saving to Spotify…";
-  const r = await vow.save_to_spotify(name, JSON.stringify(songs.map(s => ({ title: s.title, artist: s.artist })))).catch(() => ({ error: "failed" }));
+  const r = await vow.save_to_spotify(name, songJson(songs)).catch(() => ({ error: "Spotify didn't take it" }));
   button.textContent = !r.error ? `Saved ${r.added} to Spotify${r.missing ? ` (${r.missing} not found)` : ""}`
     : r.error === "signin" ? "Sign in to Spotify in Settings first"
     : r.error === "again" ? "Sign in to Spotify again in Settings"
     : r.error === "none" ? "None of these are on Spotify"
-    : "Spotify didn't take it";
+    : r.error;
   if (!r.error) spotifyLists = null;           // the new one shows in Your music next time
   setTimeout(() => { button.textContent = label; button.disabled = false; }, 6000);
+  return { sent: r.error ? [] : asSent(songs, r) };
 }
 const today = () => new Date().toLocaleDateString(undefined, { day: "numeric", month: "short" });
-$("playlist-save").onclick = () => saveSongs($("playlist-save"), list.track ? `More like ${list.track.title}` : `Volyme playlist, ${today()}`, list.songs);
+$("playlist-save").onclick = () => nameList(songs => saveSongs($("playlist-save"), `More like ${list.track.title}`, songs));
 $("mm-save").onclick = () => saveSongs($("mm-save"), `Mood map picks, ${today()}`, mm.picks);

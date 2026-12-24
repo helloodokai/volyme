@@ -5,7 +5,7 @@ const list = {
   stream: 0,       // the model's answer still arriving (0: none)
   text: "",        // the answer so far, one "Title | Artist" per line
   lines: 0,        // complete lines read into songs so far
-  songs: [],       // [{title, artist}], the song playing first
+  songs: [],       // [{title, artist, lost}], the song playing first; lost: why it was left out, or ""
   done: false,
   error: "",
   by: "",
@@ -16,6 +16,20 @@ const LIST_WHY = {
   connect: "Choose a model in Settings, and it will make playlists from what is playing.",
   model: "Choose a model in Settings, and it will make playlists from what is playing.",
 };
+
+// The last playlist is kept, over a restart too, until another is made
+const LIST_KEY = "volyme.playlist";
+function keepList() { if (list.songs.length > 1) localStorage.setItem(LIST_KEY, JSON.stringify({ track: list.track, songs: list.songs, by: list.by })); }
+try { const kept = JSON.parse(localStorage.getItem(LIST_KEY) || "null"); if (kept?.track && kept.songs.length > 1) Object.assign(list, kept, { done: true }); } catch (_) { /* none kept */ }
+
+// Does something with the list that looks its songs up on Spotify (does gives them as sent); then the list says what they really are
+async function nameList(does) {
+  const from = list.songs, { sent } = await does(from);
+  if (!sent.length || list.songs !== from) return;             // it didn't happen, or there is a new list by now
+  list.songs = sent;
+  keepList();
+  renderPlaylist();
+}
 
 // Opening shows the last playlist made, or makes the first; after that a new one is only made when asked for (each
 // costs a model call)
@@ -52,7 +66,7 @@ async function startPlaylist(t) {
 
 let listReading = false;
 async function pollPlaylist() {
-  if (listReading || !list.stream || $("playlist").hidden) return;
+  if (listReading || !list.stream) return;
   listReading = true;
   const id = list.stream;
   try {
@@ -67,6 +81,7 @@ async function pollPlaylist() {
       list.songs = await vow.playlist_songs(list.track.title, list.track.artist, whole);
       checkSongs(list.songs.slice(1), renderPlaylist);
     }
+    if (p.done && !p.error) keepList();
     if (p.text || p.done) renderPlaylist();
   } catch (e) {
     list.stream = 0; list.done = true; list.error = String(e.message || e);
@@ -134,7 +149,7 @@ function renderPlaylist() {
     const what = el("div", "what");
     what.append(el("b", "", s.title), el("span", "", s.artist));
     row.append(withThumb(what, s));
-    if (i > 0) markKnown(row, s);
+    if (s.lost) markLost(row, s.lost); else if (i > 0) markKnown(row, s);
     row.append(serviceLinks(s));
     return row;
   });
@@ -144,13 +159,12 @@ function renderPlaylist() {
 }
 
 async function exportPlaylist(format) {
-  const path = await vow.export_playlist(format, list.track.title, list.track.artist, list.text).catch(() => "");
+  const path = await vow.export_playlist(format, list.track.title, songJson(list.songs)).catch(() => "");
   $("playlist-said").hidden = false;
   $("playlist-said").textContent = path ? `Exported to ${path}` : "Could not write the file";
 }
 
 $("playlist-open").onclick = openPlaylist;
-onArrive("playlist", { close: () => { if (list.stream) { stopPlaylist(); list.track = null; } } });
 $("playlist-again").onclick = () => { const t = playingTrack(); if (t) startPlaylist(t); };
 $("playlist-csv").onclick = () => exportPlaylist("csv");
 $("playlist-txt").onclick = () => exportPlaylist("txt");

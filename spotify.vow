@@ -1,42 +1,45 @@
+import "match";
 import "upnp";
 
 // Playing songs on Sonos through Spotify: finding each song's Spotify id with the person's own Spotify developer
 // key, and the queue entry Sonos wants for it. Pure: main.vow does the asking and the queueing.
 
 pub fn spotify_search_url(title: str, artist: str) -> str uses Alloc
-  example spotify_search_url("Go!", "PSB") == "https://api.spotify.com/v1/search?type=track&limit=5&q=track%3AGo%21%20artist%3APSB"
+  example spotify_search_url("Go!", "PSB") == "https://api.spotify.com/v1/search?type=track&limit=10&q=track%3AGo%21%20artist%3APSB"
 {
-    return f"https://api.spotify.com/v1/search?type=track&limit=5&q={url_encode(f"track:{title} artist:{artist}")}";
+    return f"https://api.spotify.com/v1/search?type=track&limit=10&q={url_encode(f"track:{title} artist:{artist}")}";
 }
 
-// The id of the first song in a search answer by the artist asked for (any of its artists; "Chicks On Speed" matches
-// "Chicks on Speed feat. X" and the other way round); "" if none is theirs: a near miss would play someone else's song.
-// With no artist asked for, the first.
-pub fn spotify_pick(answer: str, artist: str) -> str uses Alloc
-  example spotify_pick("{\"tracks\":{\"items\":[{\"id\":\"a1\",\"artists\":[{\"name\":\"Other\"}]},{\"id\":\"b2\",\"artists\":[{\"name\":\"PSB\"}]}]}}", "psb") == "b2"
-  example spotify_pick("{\"tracks\":{\"items\":[{\"id\":\"a1\",\"artists\":[{\"name\":\"Other\"}]}]}}", "PSB") == ""
-  example spotify_pick("{\"tracks\":{\"items\":[{\"id\":\"a1\",\"artists\":[{\"name\":\"X\"},{\"name\":\"Cooper T\"}]}]}}", "cooper t") == "a1"
-  example spotify_pick("{\"tracks\":{\"items\":[{\"id\":\"a1\",\"artists\":[{\"name\":\"DJ S.K.T\"}]}]}}", "DJ S.K.T, GAZZ") == "a1"
-  example spotify_pick("{\"tracks\":{\"items\":[{\"id\":\"a1\",\"artists\":[{\"name\":\"Other\"}]}]}}", "") == "a1"
-  example spotify_pick("{\"tracks\":{\"items\":[]}}", "PSB") == ""
-  example spotify_pick("not json", "PSB") == ""
+// A song as Spotify knows it; id "" when Spotify doesn't have it.
+pub struct Pick { id: str, title: str, artist: str, }
+
+// The song asked for in a search answer, named as Spotify names it: one of that very title (match.vow) by that
+// artist, written the same if there is one. id "" if none is: another song by the same artist is not it.
+pub fn spotify_pick(answer: str, title: str, artist: str) -> Pick uses Alloc
+  example spotify_pick("{\"tracks\":{\"items\":[{\"id\":\"a1\",\"name\":\"Go\",\"artists\":[{\"name\":\"Other\"}]},{\"id\":\"b2\",\"name\":\"Go!\",\"artists\":[{\"name\":\"PSB\"}]}]}}", "Go", "psb").id == "b2"
+  example spotify_pick("{\"tracks\":{\"items\":[{\"id\":\"a1\",\"name\":\"On or Off (feat. RUG)\",\"artists\":[{\"name\":\"Klingande\"}]}]}}", "On", "Klingande").id == ""
+  example spotify_pick("{\"tracks\":{\"items\":[{\"id\":\"a1\",\"name\":\"Go - Live\",\"artists\":[{\"name\":\"PSB\"}]},{\"id\":\"b2\",\"name\":\"Go - Remastered\",\"artists\":[{\"name\":\"PSB\"}]}]}}", "Go", "PSB").title == "Go - Remastered"
+  example spotify_pick("{\"tracks\":{\"items\":[{\"id\":\"a1\",\"name\":\"Go - Mono\",\"artists\":[{\"name\":\"PSB\"}]},{\"id\":\"b2\",\"name\":\"Go\",\"artists\":[{\"name\":\"PSB\"}]}]}}", "go", "PSB").id == "b2"
+  example spotify_pick("{\"tracks\":{\"items\":[{\"id\":\"a1\",\"name\":\"Go\",\"artists\":[{\"name\":\"X\"},{\"name\":\"Cooper T\"}]}]}}", "Go", "cooper t").artist == "X"
+  example spotify_pick("{\"tracks\":{\"items\":[{\"id\":\"a1\",\"name\":\"Stop\",\"artists\":[{\"name\":\"PSB\"}]}]}}", "Go", "").id == ""
+  example spotify_pick("not json", "Go", "PSB").id == ""
 {
-    let n = json_len(answer, "tracks.items");
-    let want = artist.trim().to_lower();
-    if want.len == 0 {
-        if n > 0 { return json_str(answer, "tracks.items.0.id", ""); }
-        return "";
-    }
-    for i in 0..n {
-        let m = json_len(answer, f"tracks.items.{i}.artists");
-        for j in 0..m {
-            let name = json_str(answer, f"tracks.items.{i}.artists.{j}.name", "").trim().to_lower();
-            if name.len > 0 and (name == want or name.contains(want) or want.contains(name)) {
-                return json_str(answer, f"tracks.items.{i}.id", "");
-            }
+    var best = Pick { id: "", title: "", artist: "", };
+    for i in 0..json_len(answer, "tracks.items") {
+        let at = f"tracks.items.{i}";
+        let name = json_str(answer, f"{at}.name", "");
+        let id = json_str(answer, f"{at}.id", "");
+        if id.len == 0 or not same_title(title, name) { continue; }
+        var theirs = false;
+        for j in 0..json_len(answer, f"{at}.artists") {
+            if same_artist(artist, json_str(answer, f"{at}.artists.{j}.name", "")) { theirs = true; }
         }
+        if not theirs { continue; }
+        let exact = name.to_lower().trim() == title.to_lower().trim();
+        if best.id.len == 0 or exact { best = Pick { id: id, title: name, artist: json_str(answer, f"{at}.artists.0.name", ""), }; }
+        if exact { break; }
     }
-    return "";
+    return best;
 }
 
 // Spotify's account number on this household's Sonos (the sn in its track addresses), from any Spotify address
@@ -293,30 +296,6 @@ pub fn spotify_trouble(status: i64, minutes: i64) -> str uses Alloc
 }
 
 // --- playing on this Mac: Spotify's own app here, told what to play through Spotify's Web API (Premium only) ---
-
-// A song as Spotify knows it; id "" when Spotify doesn't have it.
-pub struct Pick { id: str, title: str, artist: str, }
-
-// Whether Spotify's answer to a search holds that very song: one by the artist whose title is the same, give or take
-// what follows it ("- Remastered 2011", "(feat. X)").
-pub fn spotify_has(answer: str, title: str, artist: str) -> bool uses Alloc
-  example spotify_has("{\"tracks\":{\"items\":[{\"id\":\"a\",\"name\":\"Go - Live\",\"artists\":[{\"name\":\"PSB\"}]}]}}", "go", "psb")
-  example not spotify_has("{\"tracks\":{\"items\":[{\"id\":\"a\",\"name\":\"Stop\",\"artists\":[{\"name\":\"PSB\"}]}]}}", "Go", "PSB")
-  example not spotify_has("{\"tracks\":{\"items\":[{\"id\":\"a\",\"name\":\"Go\",\"artists\":[{\"name\":\"Other\"}]}]}}", "Go", "PSB")
-{
-    let want = title.trim().to_lower();
-    let who = artist.trim().to_lower();
-    for i in 0..json_len(answer, "tracks.items") {
-        let name = json_str(answer, f"tracks.items.{i}.name", "").trim().to_lower();
-        if name.len > 0 and (name.starts_with(want) or want.starts_with(name)) {
-            for j in 0..json_len(answer, f"tracks.items.{i}.artists") {
-                let by = json_str(answer, f"tracks.items.{i}.artists.{j}.name", "").trim().to_lower();
-                if by.len > 0 and (by == who or who.contains(by)) { return true; }
-            }
-        }
-    }
-    return false;
-}
 
 // Spotify's id for the app on the computer called name; "" if it isn't there or takes no commands. Only ever that
 // computer: another one signed in to the same account must not start playing.

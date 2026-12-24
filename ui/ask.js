@@ -82,7 +82,9 @@ async function doStep(s) {
       return r === true ? true : r;
     }
     case "songs": {
-      const p = await vow.play_songs(g.host, g.id, JSON.stringify(s.songs));
+      await inOrder(g);
+      const p = await vow.play_songs(g.host, g.id, songJson(s.songs));
+      if (!p.error) s.songs = thatPlay(asSent(s.songs, p));
       return p.error ? p.error : p.missing ? `${p.queued} playing, ${p.missing} not found` : true;
     }
   }
@@ -133,6 +135,7 @@ async function ask(request) {
     let r;
     try { r = await doStep(step); } catch (e) { r = String(e.message || e); }
     mark(r === true);
+    if (step.act === "songs") $("ask-steps").lastChild.textContent = stepWords(step);      // as Spotify has them
     if (r !== true) $("ask-steps").lastChild.append(el("span", "why", typeof r === "string" ? ` · ${r}` : " · did not go through"));
     if (step.act === "group" || step.act === "ungroup") { await wait(1200); await refresh(); }
   }

@@ -89,8 +89,9 @@ async function startShape() {
   if (!first.length) { eve.feeding = false; eve.said = "Play a few songs first, so there is something to choose from."; renderShape(); return; }
   Object.assign(eve, { on: true, group: g.id, begun: Date.now(), sent: first, strays: 0, song: "", checked: Date.now() });
   renderShape();
-  const why = await playList(g, eve.name || "Your evening", first);
+  const { why, sent } = await playList(g, eve.name || "Your evening", first);
   eve.feeding = false;
+  if (!why) eve.sent = thatPlay(sent);
   if (why) { eve.on = false; eve.sent = []; renderShape(); return; }
   await feedShape(true);                                           // then the rest of the first helping, new ones with them
 }
@@ -126,9 +127,9 @@ async function feedShape(soon = false, bent = false) {
     if (from >= eve.minutes - 1) return;
     const songs = await helping(from, HELPING, false);
     if (!songs.length || !eve.on) return;
-    const r = await vow.queue_songs(g.host, g.id, JSON.stringify(songs.map(s => ({ title: s.title, artist: s.artist }))), keep);
+    const r = await vow.queue_songs(g.host, g.id, songJson(songs), keep);
     if (r.error) { say(r.error); eve.checked = Date.now() + 5 * 60000; return; }     // asking again at once would only make it worse
-    eve.sent.push(...songs);
+    eve.sent.push(...thatPlay(asSent(songs, r)));
     if (bent) say("The rest of it follows the new line.");
   } catch (_) {
     eve.checked = Date.now() + 60000;

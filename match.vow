@@ -1,0 +1,114 @@
+// Whether two names are the same song. A model, a speaker and Spotify each write a song their own way ("feat." or
+// not, "- Remastered 2011", curly quotes), so names are compared by what is left without that. A remix, a live take
+// or a longer title that only starts the same is another song. Pure.
+
+// Lower case words with single spaces: accents and apostrophes gone, "&" as "and", other marks as spaces.
+fn plain(text: str) -> str uses Alloc
+  example plain("Don't  Stop!") == "dont stop"
+  example plain("Demi Riquísimo & Co.") == "demi riquisimo and co"
+  example plain("東京") == "東京"
+  example plain("?") == ""
+{
+    var s = text.to_lower().replace("&", " and ").replace("'", "").replace("’", "").replace("‘", "");
+    for f in list_of(["á a", "à a", "â a", "ä a", "ã a", "å a", "Á a", "À a", "Â a", "Ä a", "Å a", "é e", "è e", "ê e", "ë e", "É e", "È e", "Ê e", "í i", "ì i", "î i", "ï i", "Í i",
+                      "ó o", "ò o", "ô o", "ö o", "õ o", "ø o", "Ó o", "Ö o", "Ø o", "ú u", "ù u", "û u", "ü u", "Ú u", "Ü u", "ñ n", "Ñ n", "ç c", "Ç c"]) {
+        let at = f.find(" ");
+        s = s.replace(f[0..at], f[at + 1..f.len]);
+    }
+    var out = "";
+    var from = 0;
+    for i in 0..s.len + 1 {
+        let word = i < s.len and (s[i] >= 128u8 or (s[i] >= 97u8 and s[i] <= 122u8) or (s[i] >= 48u8 and s[i] <= 57u8));
+        if not word {
+            if i > from and out.len > 0 { out = f"{out} {s[from..i]}"; } else if i > from { out = f"{s[from..i]}"; }
+            from = i + 1;
+        }
+    }
+    return out;
+}
+
+// Whether part of a title (in plain words) only says which pressing it is, or who else is on it.
+fn aside(part: str) -> bool uses Alloc
+  example aside("remastered 2011")
+  example aside("feat rug")
+  example aside("radio edit")
+  example not aside("chris lake remix")
+  example not aside("live")
+  example not aside("2")
+{
+    var said = false;
+    for w in part.split(" ") {
+        if not said and (w == "feat" or w == "ft" or w == "featuring" or w == "with" or w == "from") { return true; }
+        if is_i64(w) { continue; }
+        if not " remaster remastered radio edit single album version mono stereo original mix extended deluxe bonus track digital the ".contains(f" {w} ") { return false; }
+        said = true;
+    }
+    return said;
+}
+
+// A title by its words, without asides; the first part always counts.
+fn title_key(title: str) -> str uses Alloc
+  example title_key("Southern Freeez - Remastered") == "southern freeez"
+  example title_key("Foxxy - Mall Grab Remix") == title_key("Foxxy (Mall Grab Remix)")
+  example title_key("On or Off (feat. RUG)") == "on or off"
+  example title_key("Get Lucky feat. Pharrell Williams") == "get lucky"
+  example title_key("Aarhus / Reminiscences") == "aarhus reminiscences"
+  example title_key("(I Can't Get No) Satisfaction - Mono") == "i cant get no satisfaction"
+  example title_key("Original Mix") == "original mix"
+{
+    var s = title.to_lower();
+    for cut in list_of([" - ", " – ", " — ", " / ", "(", ")", "[", "]"]) { s = s.replace(cut, "\n"); }
+    for more in list_of([" feat. ", " feat ", " ft. ", " ft ", " featuring "]) { s = s.replace(more, "\nfeat "); }
+    var out = "";
+    for line in s.split("\n") {
+        let part = plain(line);
+        if part.len == 0 { continue; }
+        if out.len == 0 { out = part; } else if not aside(part) { out = f"{out} {part}"; }
+    }
+    return out;
+}
+
+pub fn same_title(a: str, b: str) -> bool uses Alloc
+  example same_title("Go!", "go")
+  example same_title("Baddadan", "Baddadan (feat. IRAH, Flowdan, Trigga & Takura)")
+  example same_title("Don’t Stop", "Don't Stop - 2004 Remaster")
+  example not same_title("On", "On or Off (feat. RUG)")
+  example not same_title("Galvanize - Chris Lake Remix", "Galvanize")
+  example not same_title("Go", "Go - Live at Wembley")
+  example same_title("???", "???")
+  example not same_title("???", "!!!")
+{
+    let k = title_key(a);
+    if k.len == 0 { return a.trim() == b.trim(); }
+    return k == title_key(b);
+}
+
+// Everyone credited, each name in plain words between newlines, and the whole credit too ("Seun Kuti & Egypt 80").
+fn credits(artist: str) -> str uses Alloc {
+    var s = artist.to_lower();
+    for cut in list_of([", ", " & ", " and ", " + ", " x ", " feat. ", " feat ", " ft. ", " ft ", " featuring ", " with ", "/", ";"]) { s = s.replace(cut, "\n"); }
+    var out = "\n";
+    for name in f"{artist}\n{s}".split("\n") {
+        var who = plain(name);
+        if who.starts_with("the ") { who = f"{who[4..who.len]}"; }
+        if who.len > 0 { out = f"{out}{who}\n"; }
+    }
+    return out;
+}
+
+// Whether two credits share someone. Any artist will do where none is named.
+pub fn same_artist(a: str, b: str) -> bool uses Alloc
+  example same_artist("Bob Marley", "Bob Marley & The Wailers")
+  example same_artist("DJ S.K.T, GAZZ", "DJ S.K.T")
+  example same_artist("Chicks On Speed", "Chicks on Speed feat. X")
+  example same_artist("The Beatles", "Beatles")
+  example not same_artist("Air", "Air Supply")
+  example same_artist("", "PSB")
+{
+    if a.trim().len == 0 { return true; }
+    let theirs = credits(b);
+    for name in credits(a).split("\n") {
+        if name.len > 0 and theirs.contains(f"\n{name}\n") { return true; }
+    }
+    return a.trim() == b.trim();
+}

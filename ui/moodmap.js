@@ -661,13 +661,14 @@ async function startRadio() {
   const known = new Set(fresh.songs.map(key));
   const own = radioPlan(placed(), mm.spot, to, n - fresh.songs.length).filter(x => !known.has(x.key));
   const songs = [...own, ...fresh.songs].sort((a, b) => a.t - b.t);
+  if (songs.length) await inOrder(g);
   const r = songs.length
-    ? await vow.play_songs(g.host, g.id, JSON.stringify(songs.map(x => ({ title: x.title, artist: x.artist })))).catch(() => ({ error: "Could not reach the speaker" }))
+    ? await vow.play_songs(g.host, g.id, songJson(songs)).catch(() => ({ error: "Could not reach the speaker" }))
     : { error: "Place a few songs on the map first." };
   mm.tuning = false;
   if (r.error) mm.said = r.error;
   else {
-    mm.radio = own.map(x => x.key);
+    mm.radio = songs.filter((x, i) => x.key && r.songs[i].id).map(x => x.key);
     const lost = r.missing ? ` (${r.missing} not on Spotify)` : "";
     const why = mm.mixNew && fresh.error ? ` No new songs this time: ${fresh.error}` : "";
     mm.said = `Playing ${r.queued} songs on ${names(g)}${lost}.${why}`;

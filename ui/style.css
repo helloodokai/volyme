@@ -963,7 +963,7 @@ kbd { font-family: inherit; font-size: 12px; font-weight: 500; line-height: 1; j
 .glance { display: block; min-width: 0; text-align: left; border-radius: 16px; overflow: hidden; background: rgba(var(--on), .055); box-shadow: inset 0 0 0 .5px rgba(var(--on), .1); transition: transform .35s var(--ease), background .25s; }
 .glance:hover { background: rgba(var(--on), .09); transform: translateY(-2px); }
 .glance:active { transform: scale(.985); }
-.glance-pic { display: block; height: clamp(104px, 17vh, 190px); overflow: hidden; }
+.glance-pic { display: block; height: clamp(88px, 14vh, 190px); overflow: hidden; }
 .glance .glance-pic svg { display: block; width: 100%; height: 100%; }
 .glance .glance-pic.first svg { animation: field-in .6s ease both; }
 .glance-pic .terrain { opacity: .5; }
@@ -982,7 +982,7 @@ kbd { font-family: inherit; font-size: 12px; font-weight: 500; line-height: 1; j
 @media (max-width: 560px) { .find > .glances { gap: 10px; } .glance-words { display: grid; gap: 1px; padding: 9px 12px 10px; } .glance-words b { font-size: 13px; } .glance-words span { font-size: 11.5px; } }
 @media (prefers-reduced-motion: reduce) { .glance { transition: none; } .glance:hover, .glance:active { transform: none; } .glance .glance-pic.first svg { animation: none; } }
 
-.find > .ways { max-width: 860px; margin-top: 22px; text-align: left; }
+.find > .ways { max-width: 860px; margin-top: 18px; text-align: left; }
 .way { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 14px; align-items: center; padding: 12px 14px 12px 18px; border-radius: 16px; background: rgba(var(--on), .055); min-width: 0; }
 .way h3 { margin: 0; font-size: 14px; grid-column: 1; font-weight: 600; }
 .way p { grid-column: 1; font-size: 12.5px; opacity: .6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -992,7 +992,7 @@ kbd { font-family: inherit; font-size: 12px; font-weight: 500; line-height: 1; j
 @media (max-width: 560px) { .find h2 { font-size: 24px; } .way { grid-template-columns: 1fr; } .way-acts { grid-column: 1; grid-row: auto; margin-top: 10px; } }
 
 /* the sets lined up: three covers' worth of songs each, a name, and why these */
-.find > .ready { max-width: 860px; margin-top: 34px; text-align: left; }
+.find > .ready { max-width: 860px; margin-top: 28px; text-align: left; }
 .ready header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
 .ready h3 { margin: 0; font-size: 15px; font-weight: 600; }
 .ready .link { font-size: 12px; white-space: nowrap; }

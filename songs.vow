@@ -1,3 +1,5 @@
+import "match";
+
 // Saved songs: a dated list kept as CSV, newest last, and the two ways it leaves the app. Pure: main.vow
 // reads and writes the file.
 
@@ -100,19 +102,17 @@ pub fn spotify_app_url(title: str, artist: str) -> str uses Alloc
     return f"spotify:search:{url_encode(f"{title} {artist}".trim())}";
 }
 
-// The song's own page on Apple Music, from Apple's search (see cover_search_url): the first result by the same
-// artist, else the first result; "" if none.
-pub fn apple_track_url(answer: str, artist: str) -> str uses Alloc
-  example apple_track_url("{\"results\":[{\"artistName\":\"X\",\"trackViewUrl\":\"https://music.apple.com/a?i=1\"},{\"artistName\":\"psb\",\"trackViewUrl\":\"https://music.apple.com/b?i=2\"}]}", "PSB") == "https://music.apple.com/b?i=2"
-  example apple_track_url("{\"results\":[]}", "PSB") == ""
+// The song's own page on Apple Music, from Apple's search (see cover_search_url); "" if that song isn't there.
+pub fn apple_track_url(answer: str, title: str, artist: str) -> str uses Alloc
+  example apple_track_url("{\"results\":[{\"artistName\":\"psb\",\"trackName\":\"Stop\",\"trackViewUrl\":\"https://music.apple.com/a?i=1\"},{\"artistName\":\"psb\",\"trackName\":\"Go\",\"trackViewUrl\":\"https://music.apple.com/b?i=2\"}]}", "Go!", "PSB") == "https://music.apple.com/b?i=2"
+  example apple_track_url("{\"results\":[{\"artistName\":\"X\",\"trackName\":\"Go\",\"trackViewUrl\":\"https://music.apple.com/a?i=1\"}]}", "Go", "PSB") == ""
 {
-    var url = "";
     for i in 0..json_len(answer, "results") {
-        let u = json_str(answer, f"results.{i}.trackViewUrl", "");
-        if url.len == 0 { url = u; }
-        if to_lower(json_str(answer, f"results.{i}.artistName", "")) == to_lower(artist.trim()) and u.len > 0 { return u; }
+        if same_title(title, json_str(answer, f"results.{i}.trackName", "")) and same_artist(artist, json_str(answer, f"results.{i}.artistName", "")) {
+            return json_str(answer, f"results.{i}.trackViewUrl", "");
+        }
     }
-    return url;
+    return "";
 }
 
 // The same page in the Music app on a Mac: its music:// link.

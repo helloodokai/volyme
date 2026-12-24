@@ -51,15 +51,31 @@ async function start(g, name, send) {
   refresh();
   return why;
 }
-// Plays songs ([{title, artist}]) in group g, in place of its queue
+// The order is ours: the room's own shuffle would play (and show) something else next
+const inOrder = async g => { if (g.shuffle && !isMac(g)) await vow.set_play_mode(g.host, false, g.repeat).catch(() => false); };
+const songJson = songs => JSON.stringify(songs.map(s => ({ title: s.title, artist: s.artist })));
+const TWICE = "Already in the list";
+// The songs asked for, as the answer (Played or MadeList) says they went: each named as the song that really plays,
+// and lost, with why, if it was left out.
+const asSent = (songs, r) => songs.map((s, i) => {
+  const { id, title, artist } = r.songs[i], twice = r.songs.some(x => x.id && x.title === title && x.artist === artist);
+  return { ...s, title, artist, lost: id ? "" : twice ? TWICE : "Not on Spotify, so left out" };
+});
+const thatPlay = songs => songs.filter(s => !s.lost);
+
+// Plays songs ([{title, artist}]) in group g, in place of its queue. Gives why it didn't ("" if it did) and the songs as sent.
 async function playList(g, name, songs) {
-  // the order is ours: the room's own shuffle would start somewhere else
-  if (g.shuffle && !isMac(g)) await vow.set_play_mode(g.host, false, g.repeat).catch(() => false);
-  return start(g, name, async () => {
-    const r = await vow.play_songs(g.host, g.id, JSON.stringify(songs.map(s => ({ title: s.title, artist: s.artist }))));
-    if (!r.error && r.missing) say(`${r.missing} of ${songs.length} aren't on Spotify, so they're left out.`);
-    return r.error;
+  await inOrder(g);
+  let sent = [];
+  const why = await start(g, name, async () => {
+    const r = await vow.play_songs(g.host, g.id, songJson(songs));
+    if (r.error) return r.error;
+    sent = asSent(songs, r);
+    const none = sent.filter(s => s.lost && s.lost !== TWICE).length;
+    if (none) say(`Spotify doesn't have ${none} of these ${songs.length}, so ${none === 1 ? "it's" : "they're"} left out.`);
+    return "";
   });
+  return { why, sent };
 }
 const orNoAnswer = (g, sent) => sent.then(ok => ok ? "" : noAnswer(whoIs(g)));
 

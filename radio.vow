@@ -1,3 +1,4 @@
+import "match";
 import "playlist";
 
 // Radio: a station that keeps going. The page keeps the station as JSON and asks for the next few songs as
@@ -90,9 +91,9 @@ pub fn radio_prompt(station: str, n: i64) -> str uses Alloc
 }
 
 fn same_pick(a: PlaylistSong, b: PlaylistSong) -> bool uses Alloc
-  example same_pick(PlaylistSong { title: "Go!", artist: "PSB", }, PlaylistSong { title: "go!", artist: "psb", })
+  example same_pick(PlaylistSong { title: "Go!", artist: "PSB", }, PlaylistSong { title: "go - Remastered", artist: "psb", })
 {
-    return a.title.to_lower() == b.title.to_lower() and a.artist.to_lower() == b.artist.to_lower();
+    return same_title(a.title, b.title) and same_artist(a.artist, b.artist);
 }
 
 // The songs in the model's answer, without any the station has had, any repeated, or any in avoid; up to n.

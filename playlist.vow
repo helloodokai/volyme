@@ -1,5 +1,7 @@
 // A playlist the model suggests from the song that is playing: what to ask, and reading its answer. Pure.
 
+import "match";
+
 pub struct PlaylistSong { title: str, artist: str, }
 
 pub const PLAYLIST_LEN: i64 = 20;
@@ -51,7 +53,7 @@ pub fn playlist_from(title: str, artist: str, answer: str) -> List[PlaylistSong]
         let s = playlist_line(line);
         var seen = s.title.len == 0;
         for o in out {
-            if to_lower(o.title) == to_lower(s.title) and to_lower(o.artist) == to_lower(s.artist) { seen = true; }
+            if same_title(o.title, s.title) and same_artist(o.artist, s.artist) { seen = true; }
         }
         if not seen and out.len < PLAYLIST_LEN { out.push(s); }
     }
