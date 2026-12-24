@@ -141,6 +141,42 @@ fn picked_numbers(line: str, most: i64) -> List[i64] uses Alloc
     return out;
 }
 
+// The songs of the pool a line names ("Title by Artist, Title by Artist", or the titles alone), as numbers, in the
+// line's order: small models often write them out when asked for numbers.
+fn named_numbers(line: str, pool: List[PlaylistSong]) -> List[i64] uses Alloc
+  example named_numbers("C by Z, A by X.", pool_of_three()).len == 2
+  example named_numbers("C by Z, A by X", pool_of_three())[0] == 3
+  example named_numbers("1. a by x, 2. b by y", pool_of_three())[1] == 2
+  example named_numbers("Not A by X", pool_of_three()).len == 0
+  example named_numbers("C, A.", pool_of_three())[0] == 3
+  example named_numbers("C, A.", pool_of_three()).len == 2
+  example named_numbers("Also, Cats", pool_of_three()).len == 0
+{
+    var end = line.trim();
+    if end.ends_with(".") { end = end[0..end.len - 1]; }
+    let s = f", {end.to_lower()}, ";
+    var at = map(i64, i64);          // where in the line -> which song
+    var places = list(i64);
+    for i in 0..pool.len {
+        let title = pool[i].title.to_lower();
+        let named = f"{title} by {pool[i].artist.to_lower()}";
+        for start in [", ", ". "] {
+            for name in [named, title] {
+                let place = s.find(f"{start}{name}, ");
+                if place >= 0 and not at.has(place) { at.set(place, i + 1); places.push(place); }
+            }
+        }
+    }
+    places.sort();
+    var out = list(i64);
+    for p in places { out.push(at.get(p)); }
+    return out;
+}
+
+fn pool_of_three() -> List[PlaylistSong] uses Alloc {
+    return list_of([PlaylistSong { title: "A", artist: "X", }, PlaylistSong { title: "B", artist: "Y", }, PlaylistSong { title: "C", artist: "Z", }]);
+}
+
 // What follows label at the start of a line, plain; "" when the line is something else.
 fn labelled(line: str, label: str) -> str uses Alloc
   example labelled("**NAME:** Slow start", "name:") == "Slow start"
@@ -165,6 +201,8 @@ pub fn ready_sets(answer: str, pool: List[PlaylistSong], known: Map[str, bool], 
   example sets_example("NAME: New\nSONGS:\nM - N | M")[0].songs[0].title == "N"
   example sets_example("NAME: New\nSONGS:\nN | M\nWait, again:\nNAME: New\nSONGS:\nN | M\nO | P").len == 1
   example sets_example("NAME: New\nSONGS:\nN | M\nWait, again:\nNAME: New\nSONGS:\nN | M\nO | P")[0].songs.len == 2
+  example sets_example("NAME: Slow\nWHY: x\nSONGS: C by Z, A by X")[0].songs[0].title == "C"
+  example sets_example("NAME: Slow\nWHY: x\nSONGS: C by Z, A by X")[0].songs.len == 2
   example sets_example("sorry").len == 0
 {
     var out = list(ReadySet);
@@ -191,6 +229,7 @@ pub fn ready_sets(answer: str, pool: List[PlaylistSong], known: Map[str, bool], 
             var row = line;
             if listed.len > 0 { row = listed; }
             for n in picked_numbers(row, pool.len) { add.push(pool[n - 1]); }
+            if add.len == 0 { for n in named_numbers(row, pool) { add.push(pool[n - 1]); } }
         }
         for p in add {
             var title = p.title;
@@ -207,9 +246,8 @@ pub fn ready_sets(answer: str, pool: List[PlaylistSong], known: Map[str, bool], 
 }
 
 fn sets_example(answer: str) -> List[ReadySet] uses Alloc {
-    let pool = list_of([PlaylistSong { title: "A", artist: "X", }, PlaylistSong { title: "B", artist: "Y", }, PlaylistSong { title: "C", artist: "Z", }]);
     let known = songs_from_csv("saved,title,artist,album,source\n,A,X,,\n,B,Y,,\n,C,Z,,\n");
-    return ready_sets(answer, pool, song_keys(known), song_keys(songs_from_csv("saved,title,artist,album,source\n,Bad,Q,,\n")));
+    return ready_sets(answer, pool_of_three(), song_keys(known), song_keys(songs_from_csv("saved,title,artist,album,source\n,Bad,Q,,\n")));
 }
 
 // The sets without the songs in lost (Spotify doesn't have them), READY_SONGS at most in each; one left with fewer
