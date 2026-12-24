@@ -41,6 +41,7 @@ function renderFind() {
 }
 
 onArrive("find", { open: async () => {
+  $("find").scrollTop = 0;
   renderFind();
   loadGlances();
   const s = await vow.ai_settings().catch(() => null);
