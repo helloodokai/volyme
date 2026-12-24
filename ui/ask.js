@@ -1,18 +1,15 @@
-/* Ask your house: say what you want in your own words ("something mellow in the kitchen", "turn the den down and
+/* Asking, in Find: say what you want in your own words ("something mellow in the kitchen", "turn the den down and
    play what I liked last Sunday"). The model answers with a plan; Vow keeps only the steps Volyme knows (read_plan),
    and they are done here with the same calls the buttons make. Nothing else can happen. */
 
 let askStream = 0;
 
-function openAsk() {
-  $("ask").hidden = false;
-  $("ask-text").focus();
-  $("ask-text").select();
-}
-function closeAsk() {
-  $("ask").hidden = true;
+function stopAsking() {
   if (askStream) { vow.stream_stop(askStream).catch(() => {}); askStream = 0; }
+  asking(false);
 }
+// While the model thinks, the button that asked pulses
+function asking(on) { $("find").classList.toggle("asking", on); }
 
 // The rooms as the model reads them: each group, what it plays, and each room's volume.
 function houseText() {
@@ -96,15 +93,15 @@ function stepWords(s) {
 }
 
 async function ask(request) {
-  if (askStream) { vow.stream_stop(askStream).catch(() => {}); askStream = 0; }
+  stopAsking();
   $("ask-steps").replaceChildren();
   askSay("Thinking…");
-  $("ask").classList.add("busy");
+  asking(true);
   const rooms = home.groups.flatMap(g => g.rooms.map(r => r.name)).join(" + ");
   const favs = (favorites || []).map(f => f.title).join("\n");
   const s = await vow.ask_start(request, houseText(), favs, rooms, stamp()).catch(e => ({ stream: 0, error: String(e.message || e) }));
   if (!s.stream) {
-    $("ask").classList.remove("busy");
+    asking(false);
     askSay(noModel(s.error) || "Could not ask just now.");
     return;
   }
@@ -114,11 +111,11 @@ async function ask(request) {
     if (id !== askStream) return;
     const p = await streamPoll(id).catch(e => ({ text: "", done: true, error: String(e.message || e) }));
     text += p.text;
-    if (p.done) { askStream = 0; if (p.error) { $("ask").classList.remove("busy"); askSay("Could not ask just now."); return; } break; }
+    if (p.done) { askStream = 0; if (p.error) { asking(false); askSay("Could not ask just now."); return; } break; }
     await wait(250);
   }
   const plan = await vow.read_plan(text);
-  $("ask").classList.remove("busy");
+  asking(false);
   askSay(plan.say || (plan.steps.length ? "" : "Nothing to do."));
   for (const step of plan.steps) {
     const mark = stepRow(stepWords(step));
@@ -131,6 +128,6 @@ async function ask(request) {
   refresh();
 }
 
-$("ask-open").onclick = () => ($("ask").hidden ? openAsk() : closeAsk());
 $("ask-form").onsubmit = e => { e.preventDefault(); const q = $("ask-text").value.trim(); if (q) ask(q); };
-$("ask-text").onkeydown = e => { e.stopPropagation(); if (e.key === "Escape") closeAsk(); };
+$("ask-text").oninput = () => { $("ask-go").disabled = !$("ask-text").value.trim(); };
+$("ask-text").onkeydown = e => { if (e.key !== "Escape") e.stopPropagation(); else $("ask-text").blur(); };

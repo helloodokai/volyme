@@ -112,22 +112,24 @@ function palette(data) {
   return tones.get(data);
 }
 
-// One call at a time per control: the newest value waits while the last is on its way.
+// One call at a time per control: the newest value waits while the last is on its way. The first thing each sends
+// is the address it goes to, so a speaker that doesn't take it can be named.
 function throttle(send) {
   let busy = false, next = null;
   return async function go(...args) {
     if (busy) { next = args; return; }
     busy = true;
-    try { await send(...args); } catch (e) { console.warn(e); }
+    if (await send(...args).catch(() => false) === false) say(noAnswer(roomsAt(args[0])));
     busy = false;
     if (next) { const a = next; next = null; go(...a); }
   };
 }
+const roomsAt = hosts => everyRoom().filter(r => hosts.split(",").includes(r.host)).map(r => r.name).join(" + ") || "The speaker";
 const sendRoom = throttle((host, v) => vow.set_volume(host, v));
 const sendGroup = throttle((host, v) => vow.set_group_volume(host, v));
 
 async function act(promise) {
-  try { await promise; } catch (e) { console.warn(e); }
+  try { await promise; } catch (e) { say("That didn't work. Try again in a moment."); }
   refresh();
 }
 
@@ -148,6 +150,8 @@ function render() {
   if (typeof habitSync === "function") habitSync();   // habits.js
   if (typeof djSync === "function") djSync();         // dj.js
   if (typeof radioSync === "function") radioSync();   // radio.js
+  renderFind();
+  renderPlayer();
 }
 
 // the rooms playing, and quietly after them the service it comes from (with its mark when there is one)
@@ -277,7 +281,7 @@ function showCover(data) {
 function renderNow() {
   const g = current();
   if (!g) return;
-  const t = g.track;
+  const t = g.track, soon = starting.get(g.id);
   const next = nowCover(g);
   const data = next === null ? ($("art").dataset.src || "") : next;
   const p = palette(data);
@@ -288,19 +292,20 @@ function renderNow() {
   showWhere(g);
   showMove(g);
   // a new song: its name settles in, line by line, rather than swapping in place
-  const song = `${g.id}|${t.title}|${t.artist}`;
+  const song = `${g.id}|${soon?.name || t.title}|${t.artist}`;
   if ($("title").dataset.song !== song) {
     const first = !$("title").dataset.song;
     $("title").dataset.song = song;
     if (!first) for (const id of ["title", "artist", "album"]) { $(id).classList.remove("swap"); void $(id).offsetWidth; $(id).classList.add("swap"); }
   }
-  $("title").textContent = t.title || "Nothing playing";
-  $("artist").textContent = t.artist;
-  $("album").textContent = t.album !== t.title ? t.album : "";
+  $("title").textContent = soon?.name || t.title || "Nothing playing";
+  $("artist").textContent = soon?.name ? "Starting…" : t.artist;
+  $("album").textContent = !soon?.name && t.album !== t.title ? t.album : "";
+  $("stage").classList.toggle("starting", Boolean(soon));
+  $("pick").hidden = Boolean(t.title || soon);
   const kept = t.title && savedSongs.some(x => x.title === t.title && x.artist === t.artist);
   $("keep").hidden = !t.title;
-  $("notes-open").hidden = !t.title;
-  $("playlist-open").hidden = !t.title;
+  $("notes-open").hidden = $("like-this").hidden = !t.title;
   $("keep").classList.toggle("kept", Boolean(kept));
   showKept(Boolean(kept));
   $("nope").hidden = !t.title;
@@ -398,7 +403,8 @@ function muteButton(r, cls, holder) {
     hold(`mute:${r.id}`);
     holder.classList.toggle("muted", now.muted);
     muteLabel(b, now);
-    act(vow.set_mute(r.host, now.muted));
+    const was = !now.muted;
+    tell(r.name, () => vow.set_mute(r.host, now.muted), () => { holds.delete(`mute:${r.id}`); now.muted = was; }, () => muteRooms([now], !was));
   };
   return b;
 }
@@ -406,6 +412,7 @@ function muteButton(r, cls, holder) {
 // Mutes or unmutes several rooms together (a group, or every room): each changes in place, held until the
 // speakers catch up, and the speakers are told all at once.
 function muteRooms(rooms, muted) {
+  const was = rooms.map(r => [r, r.muted]);
   for (const r of rooms) {
     r.muted = muted;
     hold(`mute:${r.id}`);
@@ -416,7 +423,8 @@ function muteRooms(rooms, muted) {
     }
   }
   syncMutes();
-  act(vow.set_mutes(rooms.map(r => r.host).join(","), muted));
+  tell(rooms.length === everyRoom().length ? "Not every room" : rooms.map(r => r.name).join(" + "), () => vow.set_mutes(rooms.map(r => r.host).join(","), muted),
+    () => { for (const [r, before] of was) { holds.delete(`mute:${r.id}`); r.muted = before; } }, () => muteRooms(rooms, muted));
 }
 
 const everyRoom = () => home ? home.groups.flatMap(g => g.rooms) : [];
@@ -631,7 +639,7 @@ function renderRooms() {
     head.append(art);
     head.append(el("span", "rplaying", g.track.title ? `${g.track.title}${g.track.artist ? " · " + g.track.artist : ""}` : "Nothing playing"));
     head.append(el("span", "rshow", g.id === focus ? "Showing" : "Show"));
-    head.onclick = () => { $("rooms").hidden = true; showGroup(g); };
+    head.onclick = () => { showGroup(g); goBack(); };
     const tools = el("div", "rtools");
     for (const b of [evenOut(g), groupMute(g)]) if (b) tools.append(b);
     box.append(head, ...(tools.children.length ? [tools] : []), ...g.rooms.map(r => roomRow(r, g)));
@@ -663,31 +671,40 @@ function glide(was) {
 }
 
 function renderLibrary() {
-  const g = current();
-  $("library-target").textContent = isMac(g) ? "Playlists play on This Mac; favourites need a Sonos room" : g ? `Plays on ${names(g)}` : "";
+  const find = $("spl-find").value.trim().toLowerCase();
+  $("library-target").textContent = `Plays in ${whoIs(current())}`;
   if (favorites === null) {
     $("tiles").dataset.sig = "";
     $("tiles").replaceChildren(...Array.from({ length: 8 }, () => { const t = el("div", "tile"); t.append(el("div", "cover waiting"), el("div", "name bone")); return t; }));
     return;
   }
-  if (!favorites.length) { $("tiles").dataset.sig = ""; $("tiles").replaceChildren(el("p", "empty", speaker === "mac" ? "Favourites come from Sonos." : "No favourites yet. Add some in the Sonos app.")); return; }
+  if (!favorites.length) { $("tiles").dataset.sig = ""; $("tiles").replaceChildren(el("p", "empty", speaker === "mac" ? "Your Sonos favourites show here once a Sonos speaker is found." : "No Sonos favourites yet. Add some in the Sonos app and they show here.")); return; }
   // redrawn only when something in it changed, so hovering and pictures settling in are not cut short
-  const pics = favorites.map(f => {
+  const shown = favorites.filter(f => !find || f.title.toLowerCase().includes(find));
+  if (!shown.length) { $("tiles").dataset.sig = ""; $("tiles").replaceChildren(el("p", "empty", "No favourite by that name.")); return; }
+  const pics = shown.map(f => {
     const data = f.art ? picture(f.art) : "";
     if (data) return data;
     return f.art && typeof art.get(f.art) !== "string" ? "" : madeCover(f.title, "Favourite");
   });
-  const sig = favorites.map((f, i) => `${f.index}|${f.title}|${pics[i].length}`).join("\n");
+  const sig = shown.map((f, i) => `${f.index}|${f.title}|${pics[i].length}`).join("\n");
   if ($("tiles").dataset.sig === sig) return;
   $("tiles").dataset.sig = sig;
-  $("tiles").replaceChildren(...favorites.map((f, i) => {
+  $("tiles").replaceChildren(...shown.map((f, i) => {
     const b = el("button", "tile");
     const c = el("div", "cover");
     if (pics[i]) c.style.backgroundImage = `url("${pics[i]}")`; else c.classList.add("waiting");
     b.append(c, el("div", "name", f.title));
-    b.onclick = () => { const g = current(); if (isMac(g)) return; $("library").hidden = true; act(vow.play_favorite(g.host, g.id, f.index)); };
+    b.onclick = () => playFavourite(f);
     return b;
   }));
+}
+
+// Plays a Sonos favourite in the room on screen
+function playFavourite(f) {
+  const g = current();
+  if (isMac(g)) { say("Sonos favourites need a Sonos room. Pick one below."); return; }
+  start(g, f.title, () => orNoAnswer(g, vow.play_favorite(g.host, g.id, f.index)));
 }
 
 // ---------- saved songs: a dated list, newest first on screen ----------
@@ -705,12 +722,11 @@ function day(saved) {
   return d.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 }
 
-let savedSay = "";   // how playing the list went, shown in place of the count for a few seconds
 function renderSaved() {
-  $("saved-count").textContent = savedSay || (savedSongs.length === 1 ? "1 song" : `${savedSongs.length} songs`);
+  $("saved-count").textContent = savedSongs.length === 1 ? "1 song" : `${savedSongs.length} songs`;
   for (const id of ["export-csv", "export-txt", "saved-play", "saved-shuffle"]) $(id).disabled = !savedSongs.length;
   if (!savedSongs.length) {
-    $("days").replaceChildren(el("p", "empty", "Nothing saved yet. Press Save song while something you like is playing."));
+    $("days").replaceChildren(el("p", "empty", "Nothing saved yet. Press + while something you like is playing."));
     return;
   }
   const out = [];
@@ -728,7 +744,7 @@ function renderSaved() {
     read.onclick = () => openNotes({ title: x.title, artist: x.artist, album: x.album, source: x.source, art: "" }, false);
     const tune = el("button", "act", "Radio");
     tune.hidden = !radioReady();
-    tune.onclick = () => { radioStart(current(), x.artist ? `${x.title} by ${x.artist}` : x.title, { first: { title: x.title, artist: x.artist } }); $("saved").hidden = true; };
+    tune.onclick = () => { radioStart(current(), x.artist ? `${x.title} by ${x.artist}` : x.title, { first: { title: x.title, artist: x.artist } }); };
     const drop = el("button", "drop", "Remove");
     drop.onclick = () => act(vow.remove_song(i).then(l => { savedSongs = l; render(); }));
     row.append(what, where, likeButton(x), serviceLinks(x), read, tune, drop);
@@ -737,23 +753,15 @@ function renderSaved() {
   $("days").replaceChildren(...out);
 }
 
-// Plays the saved songs as they are listed, from the k-th on and round to the ones before it, like a playlist.
 // Plays the saved songs as a list (newest first, from the k-th shown, round to the start), or shuffled.
-async function playSavedFrom(k, shuffled) {
+function playSavedFrom(k, shuffled) {
   const g = current();
   if (!g) return;
   const shown = [...savedSongs].reverse();
   let order = shown.slice(k).concat(shown.slice(0, k));
   if (shuffled) order = order.map(s => [Math.random(), s]).sort((a, b) => a[0] - b[0]).map(p => p[1]);
   const songs = order.slice(0, 100);   // Sonos takes them one at a time; 100 is plenty
-  const say = t => { savedSay = t; renderSaved(); };
-  // the order is ours: the room's own shuffle would start somewhere else
-  if (g.shuffle && !isMac(g)) await vow.set_play_mode(g.host, false, g.repeat).catch(() => false);
-  say(`Finding ${songs.length} on Spotify…`);
-  const r = await vow.play_songs(g.host, g.id, JSON.stringify(songs.map(s => ({ title: s.title, artist: s.artist })))).catch(() => ({ error: "Could not reach the speaker" }));
-  say(r.error ? r.error : `Playing on ${names(g)}${r.missing ? ` (${r.missing} not on Spotify)` : ""}`);
-  setTimeout(() => say(""), 5000);
-  refresh();
+  playList(g, songs[0].title, songs);
 }
 
 // A choice just made gives its icon a little jump (only when made, never when a saved song comes round again)
@@ -990,7 +998,10 @@ async function regroup(room, target) {
   hold("groups", 8000);
   hopper = room.id; render(); hopper = "";
   const ok = await (target ? vow.join(room.host, target) : vow.leave(room.host)).catch(() => false);
-  if (ok === false) { holds.delete("groups"); home = before; hopper = room.id; render(); hopper = ""; }
+  if (ok === false) {
+    holds.delete("groups"); home = before; hopper = room.id; render(); hopper = "";
+    say(noAnswer(room.name), { act: "Try again", does: () => regroup(room, target) });
+  }
   refresh();
 }
 
@@ -1018,7 +1029,7 @@ async function crossOver(from, to) {
   showGroup(groupOf(to.rooms[0].id));
   const why = await (isMac(from) ? vow.mac_to_room(to.host, to.id) : vow.room_to_mac(from.host, playing(from))).catch(() => "The music wouldn't move just now");
   holds.delete("groups");
-  if (why) { home = before; focus = from.id; render(); radioSay(why, 8000); }
+  if (why) { home = before; focus = from.id; render(); complain(why, () => crossOver(from, to)); }
   else if (radio.on && radio.group === from.id) { radio.group = to.id; radioKeep(); }
   refresh();
 }
@@ -1030,7 +1041,7 @@ async function moveMusic(from, room) {
   hold("groups", 12000);
   hopper = room.id; render(); hopper = "";
   const ok = await handOver(from, room).catch(() => false);
-  if (!ok) { holds.delete("groups"); home = before; focus = from.id; render(); }
+  if (!ok) { holds.delete("groups"); home = before; focus = from.id; render(); say(`The music wouldn't move to ${room.name}.`); }
   refresh();
 }
 
@@ -1074,6 +1085,8 @@ function take(h) {
   for (const g of h.groups) {
     const was = home && home.groups.find(x => x.id === g.id);
     if (!g.answered && was) Object.assign(g, { state: was.state, track: was.track, volume: was.volume, shuffle: was.shuffle, repeat: was.repeat });
+    if (was && held(`state:${g.id}`)) g.state = was.state;
+    if (was && held(`modes:${g.id}`)) Object.assign(g, { shuffle: was.shuffle, repeat: was.repeat });
     for (const r of g.rooms) {
       const old = home && groupOf(r.id) && groupOf(r.id).rooms.find(x => x.id === r.id);
       if (old && (!r.answered || held(`room:${r.id}`))) r.volume = old.volume;
@@ -1082,6 +1095,7 @@ function take(h) {
   }
   home = h;
   polledAt = Date.now();
+  started(h);
   keepGroupsEven(h);
   quietDown(h);
   if (!current() && shown.length) focus = (groupOf(shown[0]) || { id: focus }).id;
@@ -1170,11 +1184,17 @@ async function connect() {
 function toggle() {
   const g = current();
   if (!g) return;
-  const start = !playing(g);
+  const begin = !playing(g), was = g.state;
+  if (begin && !g.track.title && !isMac(g)) { go("library"); say(`Nothing to play in ${whoIs(g)} yet. Pick something here.`); return; }
   clock = { at: Date.now(), pos: clock.pos + (playing(g) ? (Date.now() - clock.at) / 1000 : 0) };
-  g.state = start ? "PLAYING" : "PAUSED_PLAYBACK";       // show it now; the next poll confirms
+  g.state = begin ? "PLAYING" : "PAUSED_PLAYBACK";       // show it now; the speakers confirm it
+  hold(`state:${g.id}`, 8000);
   render();
-  act(start ? vow.play(g.host) : vow.pause(g.host));
+  tell(whoIs(g), () => begin ? vow.play(g.host) : vow.pause(g.host), () => {
+    holds.delete(`state:${g.id}`);
+    const now = home.groups.find(x => x.id === g.id);
+    if (now) now.state = was;
+  }, toggle).then(ok => { if (ok) hold(`state:${g.id}`, 1500); });
 }
 
 function groupVolume(v) {
@@ -1182,7 +1202,8 @@ function groupVolume(v) {
   if (!g) return;
   v = Math.max(0, Math.min(100, v));
   hold("gvol");
-  $("gvol").value = v; $("gvoln").textContent = v; fill($("gvol"));
+  $("gvoln").textContent = v;
+  for (const id of ["gvol", "bar-vol"]) { $(id).value = v; fill($(id)); }
   if (evenGroup(g)) setEven(g, v); else sendGroup(g.host, v);
 }
 
@@ -1269,13 +1290,20 @@ let backAt = 0;
 function back() {
   const g = current();
   if (!g) return;
-  if (live(g) || Date.now() - backAt < 5000) { backAt = 0; act(vow.previous(g.host)); return; }
+  if (live(g) || Date.now() - backAt < 5000) { backAt = 0; skip("previous"); return; }
   backAt = Date.now();
   clock = { at: Date.now(), pos: 0 };
   tick();
   act(vow.seek(g.host, 0));
 }
-const skips = { prev: back, next: () => act(vow.next(current().host)) };
+// To the song before or after: the line goes back to the start and the names wait, dimmed, for the next song's
+function skip(way) {
+  const g = current();
+  if (!g || live(g)) return;
+  clock = { at: Date.now(), pos: 0 };
+  start(g, "", () => orNoAnswer(g, vow[way](g.host)));
+}
+const skips = { prev: back, next: () => skip("next") };
 
 // Holding back or next (or its arrow key) runs through the song, faster the longer it is held; letting go plays
 // from there. A tap skips as before. Only the place let go of goes to the speaker.
@@ -1325,11 +1353,22 @@ for (const [id, dir] of [["prev", -1], ["next", 1]]) {
 }
 $("saved-play").onclick = () => playSavedFrom(0, false);
 $("saved-shuffle").onclick = () => playSavedFrom(0, true);
-$("shuffle").onclick = () => { const g = current(); act(vow.set_play_mode(g.host, !g.shuffle, g.repeat)); };
+function setModes(modes) {
+  const g = current(), was = { shuffle: g.shuffle, repeat: g.repeat };
+  Object.assign(g, modes);
+  hold(`modes:${g.id}`, 8000);
+  render();
+  tell(whoIs(g), () => vow.set_play_mode(g.host, g.shuffle, g.repeat), () => {
+    holds.delete(`modes:${g.id}`);
+    const now = home.groups.find(x => x.id === g.id);
+    if (now) Object.assign(now, was);
+  }, () => setModes(modes)).then(ok => { if (ok) hold(`modes:${g.id}`, 1500); });
+}
+$("shuffle").onclick = () => setModes({ shuffle: !current().shuffle });
 $("repeat").onclick = () => {
   const g = current();
   const after = isMac(g) && g.track.service === "Spotify" ? { none: "all" } : { none: "all", all: "one" };   // Spotify's Mac app can't repeat one
-  act(vow.set_play_mode(g.host, g.shuffle, after[g.repeat] || "none"));
+  setModes({ repeat: after[g.repeat] || "none" });
 };
 $("gvol").oninput = () => groupVolume(Number($("gvol").value));
 $("time").onclick = e => {
@@ -1341,19 +1380,15 @@ $("time").onclick = e => {
   tick();
   act(vow.seek(g.host, s));
 };
-$("library-open").onclick = () => { for (const id of overlays) $(id).hidden = id !== "library"; renderLibrary(); };
+$("pick").onclick = () => go("library");
 $("mute-all").innerHTML = MUTE_ICON;
 $("mute-all").onclick = muteAll;
-$("rooms-open").onclick = () => { for (const id of overlays) $(id).hidden = id !== "rooms"; renderRooms(); };
-$("rooms-close").onclick = () => { $("rooms").hidden = true; };
-$("library-close").onclick = () => { $("library").hidden = true; };
+$("rooms-open").onclick = () => over("rooms");
 $("retry").onclick = connect;
 $("keep").onclick = keepSong;
 $("nope").onclick = dislikeSong;
 $("like").onclick = likeSong;
 vow.disliked().then(l => { dislikedSongs = l; render(); }).catch(() => {});
-$("saved-open").onclick = () => { for (const id of overlays) $(id).hidden = id !== "saved"; $("exported").hidden = true; renderSaved(); };
-$("saved-close").onclick = () => { $("saved").hidden = true; };
 $("export-csv").onclick = () => exportSongs("csv");
 $("export-txt").onclick = () => exportSongs("txt");
 vow.songs().then(l => { savedSongs = l; render(); }).catch(() => {});
@@ -1364,29 +1399,28 @@ document.addEventListener("keyup", e => {
 });
 document.addEventListener("keydown", e => {
   if (!home || e.metaKey || e.ctrlKey) return;
-  if (e.key === "Escape") { leaveScreens(); closeAsk(); }
+  if (e.key === "Escape") goBack();
   const a = document.activeElement;
   if (a && (a.type === "range" || ["INPUT", "SELECT", "TEXTAREA"].includes(a.tagName))) return;
   if (e.key === " ") { e.preventDefault(); toggle(); }
   if (e.key === "ArrowUp") { e.preventDefault(); groupVolume(Number($("gvol").value) + 2); }
   if (e.key === "ArrowDown") { e.preventDefault(); groupVolume(Number($("gvol").value) - 2); }
   if (e.key === "m" || e.key === "M") muteAll();
-  const open = overlays.some(id => !$(id).hidden);              // these act on the song, so only on its screen
-  if (open) return;
   // a key the page leaves unhandled makes the Mac web view beep, so the arrows say they were used
   if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
     e.preventDefault();
     const id = e.key === "ArrowLeft" ? "prev" : "next";
     if (!e.repeat && !$(id).disabled) { pressed = id; scrubStart(id === "prev" ? -1 : 1); }
   }
-  if ((e.key === "+" || e.key === "=") && !$("keep").hidden) keepSong();
-  if ((e.key === "l" || e.key === "L") && !e.metaKey && !e.ctrlKey) likeSong();
-  if ((e.key === "-" || e.key === "_") && !$("nope").hidden) dislikeSong();
-  if ((e.key === "n" || e.key === "N") && !$("notes-open").hidden) $("notes-open").click();
-  if ((e.key === "p" || e.key === "P") && !$("playlist-open").hidden) $("playlist-open").click();
-  if ((e.key === "r" || e.key === "R") && !$("radio-open").hidden) $("radio-open").click();
-  if (e.key === "u" || e.key === "U") $("queue-open").click();
-  if (e.key === "a" || e.key === "A" || e.key === "/") { e.preventDefault(); openAsk(); }
+  const song = current()?.track.title, away = onScreen() && song;    // off Now playing, a line says what the key did
+  if ((e.key === "+" || e.key === "=") && song) { keepSong(); if (away) say(`Saved ${song}`); }
+  if ((e.key === "l" || e.key === "L") && song) likeSong();
+  if ((e.key === "-" || e.key === "_") && song) { dislikeSong(); if (away) say(isDisliked(current().track) ? `${song} is not for you` : `${song} is back`); }
+  if ((e.key === "n" || e.key === "N") && song) $("notes-open").click();
+  if ((e.key === "p" || e.key === "P") && song) openPlaylist();
+  if ((e.key === "r" || e.key === "R") && radioReady()) toggleRadio();
+  if ((e.key === "u" || e.key === "U") && !isMac(current())) openUpNext();
+  if (e.key === "a" || e.key === "A" || e.key === "/") { e.preventDefault(); go("find"); $("ask-text").focus(); }
 });
 
 setInterval(tick, 500);

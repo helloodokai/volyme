@@ -51,6 +51,7 @@ async function radioBatch() {
 function radioSay(text, linger) {
   radioSaid = text;
   clearTimeout(radioSaidTimer);
+  if (text && onScreen()) say(text);              // the strip is on Now playing; elsewhere the line at the bottom says it
   if (linger) radioSaidTimer = setTimeout(() => { radioSaid = ""; renderAir(); }, linger);
   renderAir();
 }
@@ -162,7 +163,6 @@ function radioMix(m) {
 // Called on every render: follows the song in the station's room, notes quick skips, ends the station when the
 // room has moved on to something else, and tops the queue up when three songs are left.
 function radioSync() {
-  $("radio-open").hidden = !radioReady() || !current()?.track.title || isProgramme(current().track);
   if (!radio.on) { renderAir(); return; }
   const g = home.groups.find(x => x.id === radio.group);
   if (!g) { radioStop(); return; }
@@ -195,12 +195,13 @@ function renderAir() {
   for (const b of document.querySelectorAll("#air-steer [data-mix]")) b.setAttribute("aria-pressed", String(radio.mix === b.dataset.mix));
 }
 
-$("radio-open").onclick = () => {
+function toggleRadio() {
   const g = current();
-  if (!g || !g.track.title) return;
-  if (radio.on && radio.group === g.id) { radioStop(); return; }
-  radioStart(g, g.track.artist ? `${g.track.title} by ${g.track.artist}` : g.track.title, { keep: true });
-};
+  if (!g) return;
+  if (radio.on && radio.group === g.id) { radioStop(); renderFind(); return; }
+  if (g.track.title && !isProgramme(g.track)) radioStart(g, g.track.artist ? `${g.track.title} by ${g.track.artist}` : g.track.title, { keep: true });
+}
+$("radio-open").onclick = toggleRadio;
 $("air-stop").onclick = radioStop;
 for (const b of document.querySelectorAll("#air-steer [data-nudge]")) b.onclick = () => radioNudge(b.dataset.nudge);
 for (const b of document.querySelectorAll("#air-steer [data-mix]")) b.onclick = () => radioMix(b.dataset.mix);

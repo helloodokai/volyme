@@ -4,7 +4,7 @@
 const upNext = { items: [], current: -1, host: "", busy: false, said: "", dragging: -1 };
 
 async function openUpNext() {
-  for (const id of overlays) $(id).hidden = id !== "upnext";
+  over("upnext");
   await loadUpNext();
 }
 
@@ -36,7 +36,7 @@ function renderUpNext() {
   $("upnext-clear").disabled = !n;
   $("upnext-said").hidden = !upNext.said;
   $("upnext-said").textContent = upNext.said;
-  if (!n) { $("upnext-list").replaceChildren(el("p", "empty", "Nothing queued. Play an album or playlist from Favourites, or make More like this and play it.")); return; }
+  if (!n) { $("upnext-list").replaceChildren(el("p", "empty", "Nothing queued. Pick a playlist in Your music, or something in Find.")); return; }
   const rows = upNext.items.map((x, i) => {
     const row = el("div", "song queue-row");
     if (i === upNext.current) row.classList.add("now-row");
@@ -80,7 +80,6 @@ const below = (e, row) => { const r = row.getBoundingClientRect(); return e.clie
 const clearDropMarks = () => document.querySelectorAll(".drop-before, .drop-after").forEach(r => r.classList.remove("drop-before", "drop-after"));
 
 $("queue-open").onclick = openUpNext;
-$("upnext-close").onclick = () => { $("upnext").hidden = true; };
 // Clear asks once more in its own words (the window has no dialog boxes), and forgets the ask after a few seconds
 $("upnext-clear").onclick = () => {
   const b = $("upnext-clear");

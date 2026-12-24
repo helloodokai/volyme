@@ -17,10 +17,13 @@ const LIST_WHY = {
   model: "Choose a model in Settings, and it will make playlists from what is playing.",
 };
 
-// Opening shows the last playlist made, if any; a new one is only made when asked for (it costs a model call)
+// Opening shows the last playlist made, or makes the first; after that a new one is only made when asked for (each
+// costs a model call)
 function openPlaylist() {
-  for (const id of overlays) $(id).hidden = id !== "playlist";
+  over("playlist");
   renderPlaylist();
+  const t = playingTrack();
+  if (t && !list.track) startPlaylist(t);           // asked for, and none made yet: start
 }
 
 function playingTrack() {
@@ -147,7 +150,7 @@ async function exportPlaylist(format) {
 }
 
 $("playlist-open").onclick = openPlaylist;
-$("playlist-close").onclick = () => { $("playlist").hidden = true; if (list.stream) { stopPlaylist(); list.track = null; } };
+onArrive("playlist", { close: () => { if (list.stream) { stopPlaylist(); list.track = null; } } });
 $("playlist-again").onclick = () => { const t = playingTrack(); if (t) startPlaylist(t); };
 $("playlist-csv").onclick = () => exportPlaylist("csv");
 $("playlist-txt").onclick = () => exportPlaylist("txt");

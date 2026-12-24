@@ -1,6 +1,6 @@
 /* Your notes on moments: write something while a song plays and it is kept with the song, the time of day and how
    far in you were. Marks on the song's line show where they are, and when the song reaches one again the note
-   comes back for a moment. Uses app.js's current, live, clock, hms, stamp, day, coverOf, act and the overlays. */
+   comes back for a moment. Uses app.js's current, live, clock, hms, stamp, day, coverOf, act and places.js. */
 
 let moments = [];                 // every note, oldest first, as Vow keeps them
 const jot = { pos: 0, song: "", at: "", track: null, rooms: "" };   // the moment the open note was begun
@@ -189,9 +189,8 @@ function renderMoments() {
 }
 
 function openMoments() {
-  for (const id of overlays) $(id).hidden = id !== "moments";
   closeJot();
-  renderMoments();
+  go("moments");
 }
 
 $("jot").onclick = () => ($("jot-box").hidden ? openJot() : closeJot());
@@ -199,7 +198,6 @@ $("jot-save").onclick = saveJot;
 $("jot-cancel").onclick = closeJot;
 $("jot-all").onclick = openMoments;
 $("moment-say").onclick = () => { $("moment-say").hidden = true; openJot(); };
-$("moments-close").onclick = () => { $("moments").hidden = true; };
 $("jot-text").onkeydown = e => {
   e.stopPropagation();                                   // typing is not a shortcut
   if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); saveJot(); }
@@ -209,7 +207,7 @@ document.addEventListener("keydown", e => {
   if (e.metaKey || e.ctrlKey || e.altKey || (e.key !== "j" && e.key !== "J")) return;
   const a = document.activeElement;
   if (a && ["INPUT", "SELECT", "TEXTAREA"].includes(a.tagName)) return;
-  if (!overlays.some(id => !$(id).hidden) && !$("jot").hidden) { e.preventDefault(); openJot(); }
+  if (!onScreen() && !$("jot").hidden) { e.preventDefault(); openJot(); }
 });
 // a click elsewhere puts an empty box away; one with words in it waits for Keep or Close
 document.addEventListener("pointerdown", e => {

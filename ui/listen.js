@@ -4,7 +4,6 @@
 const albumOf = t => (t.album === t.source || t.album === t.title ? "" : t.album);
 const trackOf = g => ({ title: g.track.title, artist: g.track.artist, album: albumOf(g.track), source: g.track.source, art: g.track.art });
 const sameTrack = (a, b) => Boolean(a && b && a.title === b.title && a.artist === b.artist);
-const overlays = ["rooms", "library", "saved", "heard", "notes", "settings", "playlist", "moodmap", "stats", "upnext", "moments"];
 
 // ---------- everything heard: each group's track is logged as it starts ----------
 
@@ -122,8 +121,7 @@ const notes = {
 };
 
 function openNotes(track, following) {
-  for (const id of overlays) $(id).hidden = id !== "notes";
-  $("notes").hidden = false;
+  over("notes");
   notes.following = following;
   notes.paused = false;
   if (sameTrack(track, notes.track) && (notes.stream || notes.done)) renderNotes();
@@ -131,7 +129,6 @@ function openNotes(track, following) {
 }
 
 function closeNotes() {
-  $("notes").hidden = true;
   stopStream();
   if (!notes.done) notes.track = null;       // half-written notes are not kept; open again to start over
 }
@@ -461,9 +458,8 @@ let ai = null;            // the settings as Vow keeps them
 let showing = "openai";   // the provider on screen, saved once it has a model
 
 async function openSettings() {
-  for (const id of overlays) $(id).hidden = id !== "settings";
   if (notes.stream) { stopStream(); notes.track = null; }
-  say("");
+  modelSay("");
   const [s, k] = await Promise.all([vow.ai_settings(), vow.kept()]);
   ai = s;
   for (const w of ["saved", "heard", "notes", "pictures", "covers"]) $(`n-${w}`).textContent = k[w];
@@ -529,7 +525,7 @@ setInterval(updateNews, 3600 * 1000);
 $("sponsor").onclick = () => openLink(SPONSOR);
 $("kofi").onclick = () => openLink(KOFI);
 
-function say(text) { $("ai-said").hidden = !text; $("ai-said").textContent = text; }
+function modelSay(text) { $("ai-said").hidden = !text; $("ai-said").textContent = text; }
 
 const KEY_HINT = { openai: "OpenAI API key (sk-...)", anthropic: "Anthropic API key (sk-ant-...)" };
 
@@ -542,7 +538,7 @@ async function showProvider(provider) {
   $("ai-local-row").hidden = provider !== "up";
   $("ai-model-row").hidden = provider === "up";
   $("ai-key").placeholder = KEY_HINT[provider] || "";
-  say("");
+  modelSay("");
   if (ollama && !$("ai-address").value.trim()) $("ai-address").value = "http://127.0.0.1:11434";   /* Ollama's own */
   loadModels();
 }
@@ -557,13 +553,13 @@ function listModels(provider) {
 
 async function loadModels() {
   const provider = showing;
-  say("");
+  modelSay("");
   const c = await listModels(provider);
   if (provider !== showing) return;
   if (provider === "up" && !c.models.length) return;   // the button says what it is doing
   if (KEY_HINT[provider]) { $("ai-key-row").hidden = c.error !== "no key"; $("ai-keyed").hidden = c.error === "no key"; }
   if (!c.models.length) {
-    say(provider === "ollama" ? `Ollama did not answer at that address${c.error ? ` (${c.error})` : ""}. Is it running?`
+    modelSay(provider === "ollama" ? `Ollama did not answer at that address${c.error ? ` (${c.error})` : ""}. Is it running?`
                               : c.error === "no key" ? "" : `${provider === "openai" ? "OpenAI" : "Anthropic"} did not list any models: ${c.error || "check the key"}.`);
     return;
   }
@@ -589,7 +585,7 @@ async function showSearchKey() {
 
 async function saveChoice() {
   const address = showing === "ollama" ? $("ai-address").value.trim() : "";
-  ai = await vow.choose(showing, address, $("ai-model").value, $("ai-search").checked, $("ai-think").checked).catch(e => { say(String(e.message || e)); return ai; });
+  ai = await vow.choose(showing, address, $("ai-model").value, $("ai-search").checked, $("ai-think").checked).catch(e => { modelSay(String(e.message || e)); return ai; });
 }
 
 const NO_KEYCHAIN = "This computer's keychain would not keep the key. On Linux, install secret-tool (libsecret-tools), or set the key in the environment before starting the app.";
@@ -600,14 +596,14 @@ $("ai-connect").onclick = async () => {
   if (!key) return;
   $("ai-key").value = "";
   const ok = await vow.connect(showing, key).catch(() => false);
-  if (!ok) { say(NO_KEYCHAIN); return; }
+  if (!ok) { modelSay(NO_KEYCHAIN); return; }
   showProvider(showing);
 };
 $("ai-key").onkeydown = e => { if (e.key === "Enter") $("ai-connect").click(); };
 $("ai-disconnect").onclick = async () => { await vow.disconnect(showing).catch(() => {}); showProvider(showing); };
 $("ai-look").onclick = () => {
   const a = $("ai-address").value.trim();
-  if (!/^https?:\/\/[^\s"@\\]+$/.test(a)) { say("Give Ollama's address, such as http://127.0.0.1:11434"); return; }
+  if (!/^https?:\/\/[^\s"@\\]+$/.test(a)) { modelSay("Give Ollama's address, such as http://127.0.0.1:11434"); return; }
   loadModels();
 };
 $("ai-address").onkeydown = e => { if (e.key === "Enter") $("ai-look").click(); };
@@ -618,7 +614,7 @@ $("ai-ollama-connect").onclick = async () => {
   const key = $("ai-ollama-key").value.trim();
   if (!key) return;
   $("ai-ollama-key").value = "";
-  if (!await vow.connect("ollama", key).catch(() => false)) { say(NO_KEYCHAIN); return; }
+  if (!await vow.connect("ollama", key).catch(() => false)) { modelSay(NO_KEYCHAIN); return; }
   showSearchKey();
 };
 $("ai-ollama-key").onkeydown = e => { if (e.key === "Enter") $("ai-ollama-connect").click(); };
@@ -654,13 +650,11 @@ for (const b of document.querySelectorAll("[data-clear]")) {
 
 // ---------- wiring ----------
 
-$("heard-open").onclick = () => { for (const id of overlays) $(id).hidden = id !== "heard"; loadHeard(); };
-$("heard-close").onclick = () => { $("heard").hidden = true; };
+onArrive("heard", { open: loadHeard });
 $("heard-find").oninput = () => { clearTimeout(finding); finding = setTimeout(loadHeard, 200); };
 $("notes-open").onclick = () => { const g = current(); if (g && g.track.title) openNotes(trackOf(g), true); };
-$("notes-close").onclick = closeNotes;
+onArrive("notes", { close: closeNotes });
 $("notes-pause").onclick = pauseNotes;
 $("notes-more").onclick = moreNotes;
 $("notes-follow").onclick = () => { const g = current(); if (g && g.track.title) openNotes(trackOf(g), true); };
-$("settings-open").onclick = openSettings;
-$("settings-close").onclick = () => { $("settings").hidden = true; };
+onArrive("settings", { open: () => { openSettings(); showSpotifyKey(); } });

@@ -20,8 +20,8 @@ const mediaHold = new Audio(silentWav());
 mediaHold.loop = true;
 mediaHold.volume = 0.01;
 
-const mediaPrev = () => { const g = current(); if (g && !live(g)) act(vow.previous(g.host)); };
-const mediaNext = () => { const g = current(); if (g && !live(g)) act(vow.next(g.host)); };
+const mediaPrev = () => { const g = current(); if (g && !live(g)) skip("previous"); };
+const mediaNext = () => { const g = current(); if (g && !live(g)) skip("next"); };
 const mediaToggle = () => toggle();
 
 if (mediaApi) {

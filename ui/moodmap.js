@@ -56,7 +56,7 @@ const asTrack = s => ({ title: s.title, artist: s.artist, album: s.album, source
 const moodOf = s => readable(s.card.colour) || "var(--accent)";
 
 async function openMoodMap() {
-  for (const id of overlays) $(id).hidden = id !== "moodmap";
+  over("moodmap");
   const [list, heard] = await Promise.all([vow.mood_songs().catch(() => []), vow.history("", 12).catch(() => [])]);
   mm.songs = list.map(s => { let card = null; try { card = s.card ? JSON.parse(s.card) : null; } catch (_) {} return { ...s, card }; });
   mm.trail = heard;
@@ -72,7 +72,6 @@ async function openMoodMap() {
 }
 
 function closeMoodMap() {
-  $("moodmap").hidden = true;
   mm.mapping = false;
   stopMoodPicks();
 }
@@ -663,7 +662,7 @@ async function findMoodPicks() {
 }
 
 $("moodmap-open").onclick = openMoodMap;
-$("moodmap-close").onclick = closeMoodMap;
+onArrive("moodmap", { close: closeMoodMap });
 $("mm-more").onclick = placeMore;
 $("mm-find").onclick = findMoodPicks;
 $("mm-radio").onclick = startRadio;

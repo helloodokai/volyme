@@ -1,32 +1,7 @@
-// Your listening (stats from the heard log) and playing songs on a speaker.
+// Your listening (stats from the heard log), your Spotify playlists, and saving songs to Spotify.
 
-function openOverlay(id) { for (const o of overlays) $(o).hidden = o !== id; }
-
-// Leaving a screen, by the bar or Esc, does just what its own "Now playing" button does: a story, playlist or
-// mood pick still being written stops with it, and anything finished is kept for next time.
-function leaveScreens(except) {
-  for (const id of overlays) if (id !== except && !$(id).hidden) $(`${id}-close`).click();
-}
-
-// The bar stays on every screen. The open screen's icon is lit; pressing it again goes back to Now playing,
-// pressing another goes straight there. Screens opened from inside another (a song's story, its playlist,
-// the queue, all notes) light nothing, and the bar still takes you anywhere from them.
-const screenButtons = ["heard", "saved", "moodmap", "stats", "library", "settings"];
-function lightBar() {
-  for (const id of screenButtons) {
-    const on = !$(id).hidden;
-    $(`${id}-open`).classList.toggle("on", on);
-    if (on) $(`${id}-open`).setAttribute("aria-current", "page"); else $(`${id}-open`).removeAttribute("aria-current");
-  }
-}
-new MutationObserver(lightBar).observe(document.body, { subtree: true, attributeFilter: ["hidden"] });
-document.querySelector(".top").addEventListener("click", e => {
-  const b = e.target.closest("button");
-  const id = b && screenButtons.find(s => b.id === `${s}-open`);
-  if (!id) return;                                    // mute and ask work over any screen, as they are
-  if (!$(id).hidden) { e.stopImmediatePropagation(); leaveScreens(); return; }
-  leaveScreens(id);
-}, true);
+/* "Built by Odokai", in the corner of every screen: opens odok.ai in the browser */
+$("odokai").onclick = e => { e.preventDefault(); openLink("https://odok.ai"); };
 
 // ---------- your listening ----------
 
@@ -202,8 +177,7 @@ async function writeTaste(box, write, said, fit) {
   }
 }
 
-$("stats-open").onclick = () => { openOverlay("stats"); renderStats(); };
-$("stats-close").onclick = () => { $("stats").hidden = true; };
+onArrive("stats", { open: renderStats });
 
 // ---------- playing songs on a speaker (through Spotify, with your own key) ----------
 
@@ -220,7 +194,7 @@ async function showSpotifyKey() {
   $("spotify-sign-out").hidden = !signed;
   if (a === "again" && !signIn) $("spotify-said").textContent = "Sign in again so Volyme can use your Liked Songs.";
   else if (a === "more" && !signIn) $("spotify-said").textContent = "Sign in again so the radio can use your most played songs and Volyme can play on this Mac.";
-  else if (a === "in") $("spotify-said").textContent = "Your playlists are under Favourites, and the heart beside a song adds it to Liked Songs.";
+  else if (a === "in") $("spotify-said").textContent = "Your playlists are in Your music, and the heart beside a song adds it to Liked Songs.";
   else if (signIn) $("spotify-said").textContent = "Waiting for Spotify in your browser…";
   spotifyLikes.clear();
   render();
@@ -266,10 +240,9 @@ $("spotify-connect").onclick = async () => {
   showSpotifyKey();
 };
 $("spotify-disconnect").onclick = async () => { await vow.disconnect_spotify().catch(() => false); spotifyLists = null; showSpotifyKey(); };
-$("settings-open").addEventListener("click", showSpotifyKey);
 vow.spotify_account().then(a => { spotifyAccount = a; render(); }).catch(() => {});
 
-// ---------- your Spotify playlists, under Favourites; one tap plays one in the room on screen ----------
+// ---------- your Spotify playlists, under the Sonos favourites; one tap plays one in the room on screen ----------
 
 let spotifyLists = null;           // null until asked for, then {lists, error}
 async function openSpotifyLists() {
@@ -303,27 +276,17 @@ function renderSpotifyLists() {
     else if (l.art) { c.classList.add("waiting"); Promise.resolve(art.get(l.art)).then(d => { c.classList.remove("waiting"); c.style.backgroundImage = d ? `url("${d}")` : `url("${madeCover(l.name, "Playlist")}")`; }); }
     else c.style.backgroundImage = `url("${madeCover(l.name, "Playlist")}")`;
     b.append(c, el("div", "name", l.name), el("div", "sub", `${l.count} song${l.count === 1 ? "" : "s"}`));
-    b.onclick = () => { const g = current(); if (!g) return; $("library").hidden = true; act(vow.play_spotify_list(g.host, g.id, l.id, l.name).then(why => { if (why) radioSay(why, 8000); })); };
+    b.onclick = () => { const g = current(); if (!g) return; start(g, l.name, () => vow.play_spotify_list(g.host, g.id, l.id, l.name)); };
     return b;
   }));
 }
-$("spl-find").oninput = renderSpotifyLists;
+onArrive("library", { open: openSpotifyLists });
+onArrive("saved", { open: () => { $("exported").hidden = true; } });
+$("spl-find").oninput = () => { renderLibrary(); if (!$("lib-spotify").hidden) renderSpotifyLists(); };
 $("spl-find").onkeydown = e => e.stopPropagation();
-$("library-open").addEventListener("click", openSpotifyLists);
 
-// Plays songs ([{title, artist}]) in the room on screen, in place of its queue; the button says how it went.
-async function playSongs(button, songs) {
-  const g = current();
-  if (!g || !songs.length) return;
-  const label = button.textContent;
-  button.disabled = true; button.textContent = `Finding ${songs.length} on Spotify…`;
-  const r = await vow.play_songs(g.host, g.id, JSON.stringify(songs.map(s => ({ title: s.title, artist: s.artist })))).catch(() => ({ error: "Could not reach the speaker" }));
-  button.textContent = r.error ? r.error
-    : `Playing on ${names(g)}${r.missing ? ` (${r.missing} not on Spotify)` : ""}`;
-  setTimeout(() => { button.textContent = label; button.disabled = false; }, 5000);
-}
-$("playlist-play").onclick = () => playSongs($("playlist-play"), list.songs);
-$("mm-play").onclick = () => playSongs($("mm-play"), mm.picks);
+$("playlist-play").onclick = () => { const g = current(); if (g) playList(g, `More like ${list.track.title}`, list.songs); };
+$("mm-play").onclick = () => { const g = current(); if (g) playList(g, spotWords(mm.spot), mm.picks); };
 
 // Saves songs as a new private playlist on your Spotify; the button says how it went.
 async function saveSongs(button, name, songs) {
@@ -336,7 +299,7 @@ async function saveSongs(button, name, songs) {
     : r.error === "again" ? "Sign in to Spotify again in Settings"
     : r.error === "none" ? "None of these are on Spotify"
     : "Spotify didn't take it";
-  if (!r.error) spotifyLists = null;           // the new one shows under Favourites next time
+  if (!r.error) spotifyLists = null;           // the new one shows in Your music next time
   setTimeout(() => { button.textContent = label; button.disabled = false; }, 6000);
 }
 const today = () => new Date().toLocaleDateString(undefined, { day: "numeric", month: "short" });
