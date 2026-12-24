@@ -6,7 +6,7 @@
    build and fall away at the end. It settles into
    a faint still glow when nothing plays or the room is muted. */
 
-const vu = { key: "", bpm: 100, energy: 5, dance: 5, colour: "", needles: [0, 0], walk: [0, 0], last: 0, beat: 0, ripples: [], groove: null, grooveKey: "" };
+const vu = { key: "", bpm: 100, energy: 5, dance: 5, colour: "", needles: [0, 0], walk: [0, 0], last: 0, beat: 0, ripples: [], groove: null, grooveKey: "", staged: false };   // staged: the show (show.js) is up, in place of the glow
 
 // a felt pulse between 70 and 140: Deezer often gives double or half
 function feltBpm(bpm) {
@@ -233,7 +233,7 @@ const stillVu = matchMedia("(prefers-reduced-motion: reduce)");
 function tickVu(now) {
   requestAnimationFrame(tickVu);
   const canvas = $("aura");
-  if (!canvas || !auraStrength || document.hidden || now - vu.last < 33) return;   // about 30 frames a second is plenty
+  if (!canvas || (!auraStrength && !vu.staged) || document.hidden || now - vu.last < 33) return;   // about 30 frames a second is plenty
   const dt = Math.min(0.1, (now - (vu.last || now)) / 1000);
   vu.last = now;
   const t = now / 1000;
@@ -253,6 +253,6 @@ function tickVu(now) {
       vu.ripples.push({ born: t, seed: Math.random() * 6, strength: Math.min(1, level * (section ? 1.8 : 1.1)) });
   }
   vu.ripples = vu.ripples.filter(r => t - r.born < 1.6);
-  drawAura(canvas, vu.needles, stillVu.matches ? 0 : t);
+  if (!vu.staged) drawAura(canvas, vu.needles, stillVu.matches ? 0 : t);
 }
 requestAnimationFrame(tickVu);

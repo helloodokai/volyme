@@ -1,3 +1,4 @@
+import "answer";
 import "playlist";
 import "taste";
 
@@ -40,19 +41,6 @@ pub fn ask_prompt(request: str, house: str, favourites: str, taste: str, habits:
     return f"{with_taste(s.trim(), taste)}\n\nWhat I ask: {request.trim()}";
 }
 
-// The JSON object in a reply, without anything around it.
-fn json_part(answer: str) -> str uses Alloc
-  example json_part("Sure: {\"a\": 1} done") == "{\"a\": 1}"
-  example json_part("no") == ""
-{
-    let start = answer.find("{");
-    if start < 0 { return ""; }
-    var end = answer.len - 1;
-    while end > start and answer[end] != 125u8 { end -= 1; }
-    if end <= start { return ""; }
-    return answer[start..end + 1];
-}
-
 fn known_act(act: str) -> bool uses Alloc
   example known_act("volume") == true
   example known_act("shutdown") == false
@@ -76,9 +64,13 @@ pub fn ask_plan(answer: str) -> Plan uses Alloc
   example ask_plan("{\"say\": \"Ok\", \"steps\": [{\"do\": \"radio\", \"room\": \"Den\", \"seed\": \"early Bonobo\"}]}").steps[0].seed == "early Bonobo"
   example ask_plan("{\"say\": \"Ok\", \"steps\": [{\"do\": \"radio\", \"room\": \"Den\"}]}").steps.len == 0
   example ask_plan("I can't").say == "I can't"
+  example ask_plan("{\"say\": \"Tur").say == ""
 {
     let j = json_part(answer);
-    if j.len == 0 { return Plan { say: answer.trim(), steps: list(Step), }; }
+    if j.len == 0 {
+        if answer.contains("{") { return Plan { say: "", steps: list(Step), }; }      // a plan cut short: nothing to show
+        return Plan { say: answer.trim(), steps: list(Step), };
+    }
     var steps = list(Step);
     for i in 0..json_len(j, "steps") {
         let at = f"steps.{i}";

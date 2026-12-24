@@ -155,6 +155,7 @@ function render() {
   if (typeof mediaSync === "function") mediaSync();   // mediakeys.js
   if (typeof habitSync === "function") habitSync();   // habits.js
   if (typeof djSync === "function") djSync();         // dj.js
+  if (typeof showFollows === "function") showFollows();   // show.js
   if (typeof radioSync === "function") radioSync();   // radio.js
   renderFind();
   renderPlayer();
@@ -1454,13 +1455,14 @@ document.addEventListener("keyup", e => {
 });
 document.addEventListener("keydown", e => {
   if (!home || e.metaKey || e.ctrlKey) return;
-  if (e.key === "Escape") goBack();
+  if (e.key === "Escape" && !closeShow()) goBack();
   const a = document.activeElement;
   if (a && (a.type === "range" || ["INPUT", "SELECT", "TEXTAREA"].includes(a.tagName))) return;
   if (e.key === " ") { e.preventDefault(); toggle(); }
   if (e.key === "ArrowUp") { e.preventDefault(); groupVolume(Number($("gvol").value) + 2); }
   if (e.key === "ArrowDown") { e.preventDefault(); groupVolume(Number($("gvol").value) - 2); }
   if (e.key === "m" || e.key === "M") muteAll();
+  if (e.key === "v" || e.key === "V") closeShow() || openShow();
   // a key the page leaves unhandled makes the Mac web view beep, so the arrows say they were used
   if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
     e.preventDefault();

@@ -1,0 +1,57 @@
+// Reading JSON out of a model's reply, which may have words or a code fence round it. Pure.
+
+// The first { to the last } of the text, if that is JSON; "" if not.
+pub fn json_part(text: str) -> str uses Alloc
+  example json_part("ok {\"a\": {\"b\": 1}} done") == "{\"a\": {\"b\": 1}}"
+  example json_part("```json\n{\"a\": 1}\n```") == "{\"a\": 1}"
+  example json_part("{broken") == ""
+  example json_part("no") == ""
+{
+    let start = text.find("{");
+    if start < 0 { return ""; }
+    var end = text.len - 1;
+    while end > start and text[end] != 125u8 { end -= 1; }
+    if end <= start { return ""; }
+    let doc = text[start..end + 1];
+    if not json_valid(doc) { return ""; }
+    return doc;
+}
+
+// A colour as #rrggbb in lower case, or "" if it is not one.
+pub fn hex_colour(c: str) -> str uses Alloc
+  example hex_colour("#A0b1C2") == "#a0b1c2"
+  example hex_colour("#abc") == ""
+  example hex_colour("#zzzzzz") == ""
+{
+    let t = to_lower(c.trim());
+    if t.len != 7 or not t.starts_with("#") { return ""; }
+    if hex_decode(t[1..7]).len != 3 { return ""; }
+    return t;
+}
+
+// A score kept to 0..10.
+pub fn to_ten(n: i64) -> i64
+  ensures at least result >= 0 and result <= 10
+  example to_ten(-3) == 0
+  example to_ten(7) == 7
+  example to_ten(99) == 10
+{
+    if n < 0 { return 0; }
+    if n > 10 { return 10; }
+    return n;
+}
+
+// Words kept to one line of at most max bytes, cut between words.
+pub fn one_line(s: str, max: i64) -> str uses Alloc
+  requires max > 0
+  example one_line("  Lo-fi hip hop ", 40) == "Lo-fi hip hop"
+  example one_line("a\nb", 40) == "a b"
+  example one_line("slow blue water", 10) == "slow blue"
+  example one_line("wonderful", 4) == ""
+{
+    let t = s.replace("\n", " ").trim();
+    if t.len <= max { return t; }
+    var end = max;
+    while end > 0 and t[end] != 32u8 { end -= 1; }
+    return t[0..end].trim();
+}

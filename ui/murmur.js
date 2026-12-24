@@ -59,7 +59,7 @@ function flockWant(t, level) {
 function drawFlock(now) {
   requestAnimationFrame(drawFlock);
   const canvas = $("flock");
-  if (!canvas || document.hidden || now - flock.last < 33) return;
+  if (!canvas || vu.staged || document.hidden || now - flock.last < 33) return;
   const dt = Math.min(0.1, (now - (flock.last || now)) / 1000);
   flock.last = now;
   const c = canvas.getContext("2d");

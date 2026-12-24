@@ -34,6 +34,8 @@ import "mac";
 import "lookup";
 import "local";
 import "ready";
+import "scene";
+import "shape";
 import "recents";
 
 pub struct FavoriteCard { index: i64, title: str, art: str, }
@@ -1651,6 +1653,51 @@ pub fn keep_dj(before_title: str, before_artist: str, title: str, artist: str, a
     write_file(dj_said_file(before_title, before_artist, title, artist), line);
     return line;
 }
+
+// --- the show: a scene for each song, chosen by your model (scene.vow), drawn by the page (ui/show.js) ---
+
+fn scene_file(title: str, artist: str) -> str uses Env, Alloc { return f"{cache_dir()}/notes/{track_key(title, artist)}.scene.json"; }
+
+// Starts the model on a scene for the song (read it with stream_poll, then keep_scene); one chosen before comes
+// back in cached.
+pub fn scene_start(title: str, artist: str) -> NotesStart uses Proc, Env, Fs(read), Secret, Model
+  requires title.len > 0
+{
+    let kept = try_read_file(scene_file(title, artist), "");
+    if kept.len > 0 { return NotesStart { stream: 0, cached: kept, error: "", by: "", }; }
+    let s = ai_settings();
+    let why = no_model(s);
+    if why.len > 0 { return no_notes(why); }
+    let chat = chat_think(chat_model(chat_new(scene_system()), model_spec(s)), false);
+    return NotesStart { stream: chat_stream(chat_add(chat, "user", scene_prompt(title, artist, kept_card(title, artist)))), cached: "", error: "", by: written_by(s, false), };
+}
+
+// The scene in the model's answer, kept for the next time the song plays; "" if there was none.
+pub fn keep_scene(title: str, artist: str, answer: str) -> str uses Env, Fs
+  requires title.len > 0
+{
+    let scene = scene_from(answer);
+    if scene.len == 0 { return ""; }
+    make_dir(f"{cache_dir()}/notes");
+    write_file(scene_file(title, artist), scene);
+    return scene;
+}
+
+// --- shape an evening: your words become a line the music follows (shape.vow) ---
+
+// Starts the model on it (read it with stream_poll, then read_shape). at is the page's local time.
+pub fn shape_start(request: str, at: str) -> NotesStart uses Proc, Env, Fs(read), Secret, Model
+  requires request.trim().len > 0 and at.len >= 16
+{
+    let s = ai_settings();
+    let why = no_model(s);
+    if why.len > 0 { return no_notes(why); }
+    let chat = chat_think(chat_model(chat_new(shape_system()), model_spec(s)), false);
+    let prompt = shape_prompt(request, f"{weekday_name(at[0..10])} {at[11..16]}", taste());
+    return NotesStart { stream: chat_stream(chat_add(chat, "user", prompt)), cached: "", error: "", by: written_by(s, false), };
+}
+
+pub fn read_shape(answer: str) -> Shape uses Alloc { return shape_from(answer); }
 
 // --- room habits: how loud and what each room usually plays at each part of the day ---
 

@@ -1,0 +1,73 @@
+import "answer";
+import "taste";
+
+// The shape of an evening: how the music should feel from now until it ends, as a few moments along the way. The
+// model draws it from what you say; the page (ui/shape.js) lets you redraw it and finds the songs. Pure.
+
+pub struct Turn { at: i64, energy: i64, brightness: i64, label: str, }     // at: minutes from the start
+pub struct Shape { name: str, minutes: i64, turns: List[Turn], }
+
+pub const SHAPE_LEAST: i64 = 15;
+pub const SHAPE_MOST: i64 = 480;
+
+pub fn shape_system() -> str {
+    return "You plan how the music at someone's home should feel over a stretch of time. Answer with one JSON object and nothing else.";
+}
+
+// now is the day and time in words ("Thursday 18:10").
+pub fn shape_prompt(request: str, now: str, taste: str) -> str uses Alloc
+  requires request.trim().len > 0
+  example shape_prompt("Sunday roast", "Sunday 12:00", "").starts_with("It is Sunday 12:00. What I have in mind: Sunday roast\n")
+{
+    let ask = with_taste(f"It is {now}. What I have in mind: {request.trim()}", taste);
+    return f"{ask}\n\nReply in this form:\n{{\"name\": \"...\", \"minutes\": 0, \"moments\": [{{\"at\": 0, \"energy\": 0, \"brightness\": 0, \"label\": \"...\"}}]}}\n\nname: two to four plain words for the whole of it. minutes: how long it lasts, {SHAPE_LEAST} to {SHAPE_MOST}. moments: three to seven of them in order, the first at 0 minutes from now, the last at the end. energy goes from still (0) to dancing hard (10), brightness from dark and moody (0) to sunny (10); most evenings at home sit between 2 and 7. Keep to the times I give; when I give none, choose a length that suits. Each label says what is happening then, in one to three plain words.";
+}
+
+// The model's answer as a shape: moments in order, within its length, from the start to the end, seven at most; no
+// turns when the answer has fewer than two.
+pub fn shape_from(answer: str) -> Shape uses Alloc
+  example shape_example("60", "0, 3; 30, 5; 60, 1").turns.len == 3
+  example shape_example("60", "0, 3; 30, 5; 60, 1").turns[1].energy == 5
+  example shape_example("60", "30, 5; 0, 3").turns[0].at == 0
+  example shape_example("60", "10, 3; 40, 5").turns[0].at == 0
+  example shape_example("60", "10, 3; 40, 5").turns[1].at == 60
+  example shape_example("9000", "0, 3; 9000, 5").minutes == SHAPE_MOST
+  example shape_example("60", "0, 30; 60, 5").turns[0].energy == 10
+  example shape_example("60", "0, 3").turns.len == 0
+  example shape_from("sorry").turns.len == 0
+{
+    let doc = json_part(answer);
+    var turns = list(Turn);
+    var minutes = json_i64(doc, "minutes", 0);
+    let n = json_len(doc, "moments");
+    if minutes <= 0 and n > 0 { minutes = json_i64(doc, f"moments.{n - 1}.at", 0); }
+    if minutes < SHAPE_LEAST { minutes = SHAPE_LEAST; }
+    if minutes > SHAPE_MOST { minutes = SHAPE_MOST; }
+    for i in 0..n {
+        let at = json_i64(doc, f"moments.{i}.at", -1);
+        if at >= 0 and turns.len < 7 {
+            var place = at;
+            if place > minutes { place = minutes; }
+            var k = turns.len;
+            while k > 0 and turns[k - 1].at > place { k -= 1; }
+            let taken = k > 0 and turns[k - 1].at == place;
+            let t = Turn { at: place, energy: to_ten(json_i64(doc, f"moments.{i}.energy", 5)), brightness: to_ten(json_i64(doc, f"moments.{i}.brightness", 5)),
+                           label: one_line(json_str(doc, f"moments.{i}.label", ""), 28), };
+            if not taken { turns.insert(k, t); }
+        }
+    }
+    if turns.len < 2 { return Shape { name: "", minutes: minutes, turns: list(Turn), }; }
+    turns[0].at = 0;
+    turns[turns.len - 1].at = minutes;
+    return Shape { name: one_line(json_str(doc, "name", ""), 40), minutes: minutes, turns: turns, };
+}
+
+fn shape_example(minutes: str, moments: str) -> Shape uses Alloc {
+    var all = "";
+    for m in moments.split(";") {
+        let bits = m.split(",");
+        if all.len > 0 { all = f"{all}, "; }
+        all = f"{all}{{\"at\": {bits[0].trim()}, \"energy\": {bits[1].trim()}, \"brightness\": 4, \"label\": \"dinner\"}}";
+    }
+    return shape_from(f"{{\"name\": \"x\", \"minutes\": {minutes}, \"moments\": [{all}]}}");
+}

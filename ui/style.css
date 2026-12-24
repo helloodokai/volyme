@@ -1178,3 +1178,37 @@ body:not([data-screen=now], [data-screen=notes]) .said { bottom: calc(108px + va
   .house { margin-top: 20px; }
 }
 @media (max-width: 560px) { .library-head [id$="-csv"], .library-head [id$="-text"], .library-head [id$="-txt"] { display: none; } }   /* files are for a bigger window */
+
+/* ---------- the show: the window given to the song (show.js) ---------- */
+.show { position: fixed; inset: 0; z-index: 40; overflow: hidden; outline: 0; color: #fff; --on: 255, 255, 255; --ground: rgb(8 10 20); --ink: #fff;
+        background: radial-gradient(120% 95% at 50% 62%, color-mix(in srgb, var(--ground) 62%, #000), color-mix(in srgb, var(--ground) 14%, #050507) 72%); animation: show-in .8s var(--ease); }
+@keyframes show-in { from { opacity: 0; } }
+.show.going { opacity: 0; transition: opacity .4s; }
+.show canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* a shade behind the words, so they read over any form */
+.show::after { content: ""; position: absolute; inset: auto 0 0; height: 46%; pointer-events: none; background: linear-gradient(to top, rgba(0, 0, 0, .55), transparent); }
+.show-words, .show-acts, .show-close, .show-done { position: absolute; z-index: 1; }
+.show-words { left: clamp(20px, 4vw, 56px); right: clamp(20px, 4vw, 56px); bottom: calc(clamp(24px, 4.5vh, 48px) + var(--safe-bottom, 0px)); display: flex; align-items: flex-end; gap: clamp(14px, 2vw, 24px); }
+.show-art { flex: none; width: clamp(64px, 13vh, 132px); aspect-ratio: 1; border-radius: 6px; background: center / cover; box-shadow: 0 10px 40px rgba(0, 0, 0, .5); }
+.show-art.none { background-image: var(--blank); }
+.show-song { min-width: 0; padding-right: 250px; }
+.show-song h2 { font-size: clamp(24px, 4.6vh, 46px); font-weight: 700; letter-spacing: -.02em; line-height: 1.08; text-wrap: balance; }
+#show-artist { font-size: clamp(14px, 2.2vh, 20px); opacity: .8; margin-top: 4px; }
+.show-line { font-size: clamp(12px, 1.7vh, 15px); color: color-mix(in srgb, var(--ink) 55%, #fff); opacity: .8; margin-top: 8px; min-height: 1.45em; max-width: 60ch; }
+.show-acts { right: clamp(20px, 4vw, 56px); bottom: calc(clamp(24px, 4.5vh, 48px) + var(--safe-bottom, 0px)); display: flex; align-items: center; gap: 4px; }
+.show-acts button, .show-close { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; font-size: 20px; opacity: .85; transition: opacity .2s, background .2s, transform .15s var(--ease); }
+.show-acts button:hover, .show-close:hover { opacity: 1; background: rgba(255, 255, 255, .12); }
+.show-acts button:active, .show-close:active { transform: scale(.93); }
+.show-acts .show-another { width: auto; padding: 0 14px; border-radius: 22px; font-size: 13px; font-weight: 500; }
+.show-close { top: calc(16px + var(--safe-top, 0px)); right: 18px; }
+.show-done { left: 0; right: 0; bottom: 0; height: 2px; background: var(--ink); opacity: .6; transform: scaleX(0); transform-origin: left; }
+.show-acts, .show-close { transition: opacity .5s; }
+.show.quiet { cursor: none; }
+.show.quiet .show-acts, .show.quiet .show-close { opacity: 0; }
+@media (max-width: 720px) {
+  .show-words { bottom: calc(92px + var(--safe-bottom, 0px)); }
+  .show-song { padding-right: 0; }
+  .show-acts { left: 0; right: 0; justify-content: center; bottom: calc(26px + var(--safe-bottom, 0px)); }
+}
+@media (prefers-reduced-motion: reduce) { .show { animation: none; } .show.going { transition: none; } }
+.show:not([hidden]) ~ .made { display: none; }

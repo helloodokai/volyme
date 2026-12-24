@@ -2,6 +2,7 @@
 // it knows and from Deezer's facts when there are some (facts.vow). Pure: what to ask, and how to read the
 // answer. main.vow makes the call.
 
+import "answer";
 import "facts";
 
 // The scores, in the order the card draws them round its radar.
@@ -47,41 +48,15 @@ pub fn card_from(answer: str) -> str uses Alloc
   example json_bool(card_from("{\"genre\": \"Jazz\", \"known\": true}"), "known", false)
   example not json_bool(card_from("{\"genre\": \"Jazz\"}"), "known", true)
 {
-    let doc = card_object(answer);
+    let doc = json_part(answer);
     if doc.len == 0 { return ""; }
     let genre = card_label(json_str(doc, "genre", ""));
     if genre.len == 0 { return ""; }
     var scores = list(str);
-    for name in card_scores() { scores.push(f"{json_quote(name)}: {card_score(json_i64(doc, f"scores.{name}", 5))}"); }
+    for name in card_scores() { scores.push(f"{json_quote(name)}: {to_ten(json_i64(doc, f"scores.{name}", 5))}"); }
     var known = "false";
     if json_bool(doc, "known", false) { known = "true"; }
-    return f"{{\"genre\": {json_quote(genre)}, \"style\": {json_quote(card_label(json_str(doc, "style", "")))}, \"era\": {json_quote(card_label(json_str(doc, "era", "")))}, \"moods\": {card_words(doc, "moods", 3)}, \"colour\": {json_quote(card_colour(json_str(doc, "colour", "")))}, \"scores\": {{{commas(scores)}}}, \"instruments\": {card_words(doc, "instruments", 4)}, \"for\": {card_words(doc, "for", 3)}, \"known\": {known}}}";
-}
-
-// The first { to the last } of the text, if that is JSON; "" if not.
-fn card_object(text: str) -> str uses Alloc
-  example card_object("ok {\"a\": {\"b\": 1}} done") == "{\"a\": {\"b\": 1}}"
-  example card_object("{broken") == ""
-{
-    let start = text.find("{");
-    if start < 0 { return ""; }
-    var end = text.len - 1;
-    while end > start and text[end] != 125u8 { end -= 1; }
-    if end <= start { return ""; }
-    let doc = text[start..end + 1];
-    if not json_valid(doc) { return ""; }
-    return doc;
-}
-
-fn card_score(n: i64) -> i64
-  ensures at least result >= 0 and result <= 10
-  example card_score(-3) == 0
-  example card_score(7) == 7
-  example card_score(99) == 10
-{
-    if n < 0 { return 0; }
-    if n > 10 { return 10; }
-    return n;
+    return f"{{\"genre\": {json_quote(genre)}, \"style\": {json_quote(card_label(json_str(doc, "style", "")))}, \"era\": {json_quote(card_label(json_str(doc, "era", "")))}, \"moods\": {card_words(doc, "moods", 3)}, \"colour\": {json_quote(hex_colour(json_str(doc, "colour", "")))}, \"scores\": {{{commas(scores)}}}, \"instruments\": {card_words(doc, "instruments", 4)}, \"for\": {card_words(doc, "for", 3)}, \"known\": {known}}}";
 }
 
 // A label kept to one short line.
@@ -108,18 +83,6 @@ fn card_words(doc: str, path: str, max: i64) -> str uses Alloc
         i += 1;
     }
     return f"[{commas(out)}]";
-}
-
-// A colour as #rrggbb in lower case, or "" if it is not one.
-fn card_colour(c: str) -> str uses Alloc
-  example card_colour("#A0b1C2") == "#a0b1c2"
-  example card_colour("#abc") == ""
-  example card_colour("#zzzzzz") == ""
-{
-    let t = to_lower(c.trim());
-    if t.len != 7 or not t.starts_with("#") { return ""; }
-    if hex_decode(t[1..7]).len != 3 { return ""; }
-    return t;
 }
 
 // Items joined with ", " (join is taken: it groups speakers).

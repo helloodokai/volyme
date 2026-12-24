@@ -21,6 +21,7 @@
   <symbol id="i-apple" viewBox="0 0 24 24"><path d="M18.5 3.1a1 1 0 0 0-1.2-1L9.8 3.7a1 1 0 0 0-.8 1v10.1a3.6 3.6 0 0 0-1.6-.4C5.5 14.4 4 15.7 4 17.3s1.5 2.9 3.4 2.9 3.4-1.3 3.4-2.9V8.6l5.9-1.3v5.6a3.6 3.6 0 0 0-1.6-.4c-1.9 0-3.4 1.3-3.4 2.9s1.5 2.9 3.4 2.9 3.4-1.3 3.4-2.9z"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
   <symbol id="i-pen" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.4 3.6a2.1 2.1 0 0 1 3 3L7.4 18.6a2 2 0 0 1-.9.5l-2.9.9.9-2.9a2 2 0 0 1 .5-.9z"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M14.5 4H20v5.5M20 4l-6 6M9.5 20H4v-5.5M4 20l6-6"/></symbol>
   <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
   <symbol id="i-eject" viewBox="0 0 24 24"><path d="M12 5 5 13h14z"/><path d="M5 18h14"/></symbol>
@@ -140,6 +141,7 @@
     <button id="find-open">Find</button>
   </div>
   <div class="tools">
+    <button id="show-open" aria-label="Fill the window with the song" data-tip="The show  V" hidden><svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg></button>
     <button id="mute-all" class="mute-all" aria-label="Mute every room" data-tip="Mute every room  M"></button>
     <button id="settings-open" aria-label="Settings" data-tip="Settings"><svg class="icon"><use href="#i-settings"/></svg></button>
   </div>
@@ -492,6 +494,26 @@
 
 <div class="said" id="said" role="status" hidden><span id="said-text"></span><button id="said-act" hidden></button></div>
 
+<div class="show" id="show" role="dialog" aria-modal="true" aria-label="The show" tabindex="-1" data-vow-drag hidden>
+  <canvas id="show-gl" aria-hidden="true"></canvas>
+  <div class="show-words">
+    <div class="show-art" id="show-art"></div>
+    <div class="show-song">
+      <h2 id="show-title"></h2>
+      <p id="show-artist"></p>
+      <p class="show-line" id="show-line"></p>
+    </div>
+  </div>
+  <div class="show-acts" data-vow-nodrag>
+    <button id="show-prev" aria-label="Previous"><svg><use href="#i-prev"/></svg></button>
+    <button id="show-toggle" aria-label="Pause"><svg><use href="#i-pause"/></svg></button>
+    <button id="show-next" aria-label="Next"><svg><use href="#i-next"/></svg></button>
+    <button class="show-another" id="show-another">Another scene</button>
+  </div>
+  <button class="show-close" id="show-close" aria-label="Close the show" data-vow-nodrag><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button>
+  <i class="show-done" id="show-done" aria-hidden="true"></i>
+</div>
+
 <div class="splash" id="splash" data-vow-drag>
   <img src="logo.png" alt="" width="84" height="84">
   <h1 id="splash-title">Volyme</h1>
@@ -521,6 +543,7 @@
 <script src="eq.js"></script>
 <script src="vu.js"></script>
 <script src="murmur.js"></script>
+<script src="show.js"></script>
 <script src="extras.js"></script>
 <script src="mediakeys.js"></script>
 <script src="habits.js"></script>

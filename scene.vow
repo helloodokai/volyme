@@ -1,0 +1,65 @@
+import "answer";
+import "taste";
+
+// A scene for a song: how several thousand points of light move while it plays, and in which colours. The model
+// chooses from the forms the page can draw (ui/show.js); it says nothing about the song that could be wrong. Pure.
+
+// The forms, each with what it looks like, as the model reads them.
+fn forms() -> List[str] uses Alloc {
+    return list_of(["tide (slow rolling water)", "rain (falling threads)", "embers (sparks rising from below)", "galaxy (a turning spiral)",
+                    "bloom (petals opening on the beat)", "aurora (hanging curtains of light)", "city (towers that jump like a meter)",
+                    "flock (starlings wheeling)", "tunnel (rushing through rings)", "snow (drifting, hardly moving)"]);
+}
+
+fn is_form(word: str) -> bool uses Alloc
+  example is_form("tide")
+  example not is_form("slow")
+  example not is_form("")
+{
+    for f in forms() {
+        if word.len > 0 and f.starts_with(f"{word} (") { return true; }
+    }
+    return false;
+}
+
+pub fn scene_system() -> str {
+    return "You light a stage for recorded music. Several thousand points of light move together, and you choose how. Answer with one JSON object and nothing else.";
+}
+
+pub fn scene_prompt(title: str, artist: str, card: str) -> str uses Alloc
+  requires title.len > 0
+  example scene_prompt("Go!", "PSB", "").starts_with("Song: Go! by PSB")
+  example scene_prompt("Go!", "PSB", "").contains("tide (slow rolling water)")
+{
+    var all = "";
+    for f in forms() {
+        if all.len > 0 { all = f"{all}, "; }
+        all = f"{all}{f}";
+    }
+    return f"Song: {taste_line(title, artist, card)}\n\nChoose what the lights do while it plays, from its subject, sound and feel, not only its title:\n{all}.\n\n{{\"form\": \"one of those words\", \"colours\": [\"#rrggbb\", \"#rrggbb\", \"#rrggbb\"], \"pace\": 0 to 10, \"line\": \"what is on stage, in at most eight plain words\"}}\n\nThe three colours go from the deepest to the brightest and belong together.";
+}
+
+// The model's answer as a tidy scene in the same shape; "" when it named no form or not three colours.
+pub fn scene_from(answer: str) -> str uses Alloc
+  example json_str(scene_from("{\"form\": \"Tide\", \"colours\": [\"#0A1628\", \"#1a5276\", \"#7fb3d8\"], \"pace\": 2, \"line\": \"Blue swells.\"}"), "form", "") == "tide"
+  example json_str(scene_from("{\"form\": \"tide\", \"colours\": [\"#0A1628\", \"#1a5276\", \"#7fb3d8\"], \"pace\": 2, \"line\": \"blue swells\"}"), "line", "") == "blue swells"
+  example json_i64(scene_from("{\"form\": \"tide\", \"colours\": [\"#0A1628\", \"#1a5276\", \"#7fb3d8\"], \"pace\": 40}"), "pace", 0) == 10
+  example scene_from("{\"form\": \"disco\", \"colours\": [\"#0a1628\", \"#1a5276\", \"#7fb3d8\"]}") == ""
+  example scene_from("{\"form\": \"tide\", \"colours\": [\"blue\", \"#1a5276\"]}") == ""
+  example scene_from("I would choose rain") == ""
+{
+    let doc = json_part(answer);
+    if doc.len == 0 { return ""; }
+    let form = json_str(doc, "form", "").trim().to_lower();
+    if not is_form(form) { return ""; }
+    var colours = "";
+    for i in 0..3 {
+        let c = hex_colour(json_str(doc, f"colours.{i}", ""));
+        if c.len == 0 { return ""; }
+        if i > 0 { colours = f"{colours}, "; }
+        colours = f"{colours}{json_quote(c)}";
+    }
+    var line = one_line(json_str(doc, "line", ""), 80);
+    if line.ends_with(".") { line = line[0..line.len - 1]; }
+    return f"{{\"form\": {json_quote(form)}, \"colours\": [{colours}], \"pace\": {to_ten(json_i64(doc, "pace", 4))}, \"line\": {json_quote(line)}}}";
+}
