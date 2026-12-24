@@ -126,7 +126,7 @@ nav .get { background: var(--lime); color: #000; padding: 6px 14px; border-radiu
 .tile { background: rgba(255,255,255,.045); border: 1px solid var(--line); border-radius: 26px; padding: 32px; overflow: hidden; position: relative; }
 .tile h3 { font-size: 28px; font-weight: 700; margin-bottom: 10px; }
 .tile p { color: var(--dim); margin: 0; }
-.tile.w3 { grid-column: span 3; } .tile.w2 { grid-column: span 2; } .tile.w4 { grid-column: span 4; }
+.tile.w3 { grid-column: span 3; } .tile.w2 { grid-column: span 2; } .tile.w6 { grid-column: 1 / -1; } .tile.w4 { grid-column: span 4; }
 .tile .shot { margin: 28px -32px -32px; }
 .tile .shot img { display: block; width: 100%; aspect-ratio: 16 / 7; object-fit: cover; object-position: top; }   /* the top of the screen, where the content is */
 .tile .num { font-size: clamp(56px, 6vw, 84px); font-weight: 800; letter-spacing: -.04em; line-height: 1; color: var(--accent); margin-bottom: 8px; }
@@ -198,7 +198,7 @@ footer .sp { flex: 1; }
   .steps, .dots { display: none; }
   .mac.story-mac { display: none; }
   .mobile-steps { display: grid !important; gap: 70px; }
-  .bento { grid-template-columns: 1fr; } .tile.w2, .tile.w3, .tile.w4 { grid-column: auto; }
+  .bento { grid-template-columns: 1fr; } .tile.w2, .tile.w3, .tile.w4, .tile.w6 { grid-column: auto; }
   .split, .made, .plat { grid-template-columns: 1fr; }
   nav .hide { display: none; }
   .light-grid, .facts { grid-template-columns: 1fr; } .sound { right: 34px; bottom: 12px; padding: 9px 14px; font-size: 14px; }
@@ -334,7 +334,7 @@ footer .sp { flex: 1; }
     <div class="tile w2 reveal"><div class="num">20</div><h3>song playlists</h3><p>Starting from whatever's on, ready to import.</p></div>
     <div class="tile w2 reveal"><div class="num">5</div><h3>when it&rsquo;s not for you</h3><p>Mark a song not for you and, when it comes on again, the rooms playing it drop to 5 until it&rsquo;s over. It&rsquo;s kept out of every suggestion too.</p></div>
     <div class="tile w2 reveal"><div class="num">1</div><h3>click to save</h3><p>The song, its cover and its notes, kept together.</p></div>
-    <div class="tile w2 reveal"><div class="eyebrow">This Mac</div><h3>Your Mac is a room too.</h3><p>Whatever&rsquo;s playing on it, from any app, sits beside your speakers with the same controls. Start a song on Spotify at your desk and send it to the kitchen.</p></div>
+    <div class="tile w6 reveal"><div class="eyebrow">This Mac</div><h3>Your Mac is a room too.</h3><p>Whatever&rsquo;s playing on it, from any app, sits beside your speakers with the same controls. Start a song on Spotify at your desk and send it to the kitchen.</p></div>
     <div class="tile w3 reveal"><div class="eyebrow">Saved</div><h3>Keep what you love.</h3><p>Play it all as one long list, or export it whenever you like.</p><div class="shot"><img src="img/saved.jpg" alt="Saved songs with their covers" loading="lazy"></div></div>
     <div class="tile w3 reveal"><div class="eyebrow">Heard</div><h3>A diary of everything that played.</h3><p>Searchable, by day and by room.</p><div class="shot"><img src="img/heard.jpg" alt="The Heard list" loading="lazy"></div></div>
   </div>
