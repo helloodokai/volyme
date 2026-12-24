@@ -7,7 +7,7 @@
 
 const EAR_BANDS = 32;
 const EAR_RANGE = [20, 30];        // decibels from a band's quietest to its loudest: the least and most it may be
-const EAR_FFT = 2048;              // about 43 ms of sound at a time
+const EAR_FFT = 1024;              // about 21 ms of sound at a time: longer lags the beat, shorter takes hiss for music
 
 // What it has heard so far, from nothing
 const earFresh = () => ({ bands: new Float32Array(EAR_BANDS), tops: new Float32Array(EAR_BANDS).fill(-200), feet: new Float32Array(EAR_BANDS).fill(200), past: [], flux: [], loud: [],
